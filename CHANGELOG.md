@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
+  "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,
+  `LoxoneConfiguration` by well-known name) get `take: 100`. Both reads are filtered to one key and return one entity
+  (a few for a duplicated Control), so nothing is cut; the guard no longer reports them as unbounded reads (41005).
+  Re-import `data/_pipelines/rt-pipelines-loxone.yaml` and redeploy the data flow to apply it.
+
 - AB#7926: **Raumtemperaturen room picker lists only the rooms of the picked site** (EnergyIQ.Base **1.3.1**). The `raum`
   selector gets `scopeSource { selectorId: standort, path Site → Building → BuildingStorey → Space }` (octo-meshboard
   AB#7893), so with Fusch picked only Fusch rooms are listed and a Firmianstraße room is cleared (the default room is a
