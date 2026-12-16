@@ -460,6 +460,9 @@ entities:
             description: Load the Firmianstrasse LoxoneConfiguration (LoxoneMiniserverConfig)
             ckTypeId: System.Communication/LoxoneConfiguration
             targetPath: $.configs
+            # Explicit bound for the runtime read guard (AB#10749, AB#11172): the filter on one well-known name
+            # returns one entity, so take 100 never cuts a result.
+            take: 100
             fieldFilters:
               - attributePath: RtWellKnownName
                 operator: Equals
@@ -583,6 +586,9 @@ entities:
                 description: Find all controls by Loxone UUID
                 ckTypeId: Loxone/Control
                 targetPath: $.updates._controls
+                # Explicit bound for the runtime read guard (AB#10749, AB#11172): the filter on one LoxoneUuid
+                # returns one Control (a few when it is duplicated), so take 100 never cuts a result.
+                take: 100
                 fieldFilters:
                   - attributePath: LoxoneUuid
                     operator: Equals
