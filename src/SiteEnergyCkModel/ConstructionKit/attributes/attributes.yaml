@@ -1,0 +1,128 @@
+$schema: https://schemas.meshmakers.cloud/construction-kit-elements.schema.json
+# Attribute ids, value types and units are copied from EnergyIQ (power in kW, energy in kWh)
+# unless the description says "SiteEnergy only". Units matter: the pipelines convert the
+# SunSpec watt / watt-hour values into kW / kWh before they reach these attributes.
+attributes:
+# --- identification / site (EnergyIQ: longName, spatial, tariff, technicalSystems) ---
+- id: LongName
+  valueType: String
+  description: "Long, human readable name"
+- id: RefLatitude
+  valueType: Double
+  description: "Latitude of the site reference point (WGS84, decimal degrees)"
+- id: RefLongitude
+  valueType: Double
+  description: "Longitude of the site reference point (WGS84, decimal degrees)"
+- id: EnergyPrice
+  valueType: Double
+  ownership: TenantOwned
+  description: "Energy price of grid electricity in EUR/kWh NET (excl. VAT), energy and supply component only. Empty = EnergyIQ's documented default 0.1600 EUR/kWh net."
+- id: Co2Factor
+  valueType: Double
+  ownership: TenantOwned
+  description: "CO2 emission factor of grid electricity in kg CO2-eq/kWh. Empty = EnergyIQ's documented default 0.152 kg/kWh."
+- id: Identifier
+  valueType: String
+  description: "System identifier/tag"
+- id: IsRunning
+  valueType: Boolean
+  description: "Running state (TimeSeries)"
+- id: FaultState
+  valueType: Boolean
+  description: "Fault/alarm state (TimeSeries)"
+
+# --- distribution system (EnergyIQ: distributionSystem) ---
+- id: DistributionSystemTypeValue
+  valueType: Enum
+  valueCkEnumId: ${this}/DistributionSystemType
+  description: "Type of distribution system (Electrical for the site's electrical system)"
+
+# --- photovoltaic system aggregate (EnergyIQ: photovoltaic) ---
+- id: TotalRatedPowerKWp
+  valueType: Double
+  description: "Total rated power of all strings in kWp"
+- id: TotalCurrentPowerKW
+  valueType: Double
+  description: "Total current power output in kW"
+- id: TotalEnergyProducedKWh
+  valueType: Double
+  description: "Total energy produced in kWh"
+- id: GridFeedIn
+  valueType: Double
+  description: "Power fed into grid in kW"
+- id: SelfConsumption
+  valueType: Double
+  description: "Self-consumption power in kW"
+
+# --- inverter (EnergyIQ: photovoltaic) ---
+- id: RatedPowerKVA
+  valueType: Double
+  description: "Rated power in kVA"
+- id: DcPower
+  valueType: Double
+  description: "DC input power in kW"
+- id: AcPower
+  valueType: Double
+  description: "AC output power in kW"
+- id: EnergyProducedKWh
+  valueType: Double
+  description: "Total (lifetime) energy produced in kWh"
+- id: InverterOperatingState
+  valueType: Int
+  description: "SiteEnergy only: raw SunSpec operating state of the inverter (I_Status: 1 Off, 2 Sleeping, 3 Starting, 4 MPPT, 5 Throttled, 6 Shutting down, 7 Fault, 8 Standby)"
+
+# --- battery (EnergyIQ: photovoltaic) ---
+- id: RatedCapacityKWh
+  valueType: Double
+  description: "Rated battery capacity in kWh"
+- id: StateOfCharge
+  valueType: Double
+  description: "State of charge in % (0-100)"
+- id: ChargingPower
+  valueType: Double
+  description: "Current charging power in kW. Signed convention allowed: negative = discharging"
+- id: DischargingPower
+  valueType: Double
+  description: "Current discharging power in kW (never negative)"
+
+# --- grid connection / meter (EnergyIQ: energyMetering) ---
+- id: MeterIdentifier
+  valueType: String
+  description: "Local meter identifier (never the formal meter number of a real site in a repository)"
+- id: ImportedEnergy
+  valueType: Double
+  description: "Cumulative imported energy (kWh)"
+- id: ExportedEnergy
+  valueType: Double
+  description: "Cumulative exported energy (kWh)"
+- id: ActivePower
+  valueType: Double
+  description: "Instantaneous active power (kW). Positive = import, negative = export"
+- id: GridConnectionDirectionValue
+  valueType: Enum
+  valueCkEnumId: ${this}/GridConnectionDirection
+  description: "Direction of energy flow at this grid coupling point"
+- id: IsMainConnection
+  valueType: Boolean
+  description: "True for the primary grid feed of the installation"
+- id: HouseLoad
+  valueType: Double
+  description: "SiteEnergy only: derived house consumption in kW = inverter AC power + grid import - grid export. The battery of a DC-coupled hybrid inverter sits behind the inverter's AC output and needs no extra term; an AC-coupled battery would add discharge - charge."
+
+# --- heat pump, read-only (EnergyIQ: heatPump, technicalSystems) ---
+- id: HeatPumpOperatingModeValue
+  valueType: Enum
+  valueCkEnumId: ${this}/HeatPumpOperatingMode
+  description: "Current operating mode of the heat pump"
+- id: SupplyTemp
+  valueType: Double
+  description: "Supply/flow temperature (°C)"
+- id: ReturnTemp
+  valueType: Double
+  description: "Return temperature (°C)"
+- id: DomesticHotWaterTemp
+  valueType: Double
+  description: "SiteEnergy only: domestic hot water temperature (°C). EnergyIQ models it as ThermalEnergyStorage.StorageTempTop"
+- id: PowerConsumption
+  valueType: Double
+  description: "Power consumption (kW)"

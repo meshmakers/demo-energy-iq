@@ -1,0 +1,531 @@
+$schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
+# Stream-data archives of the SiteEnergy pilot (AB#11680), generated shape-identical to the
+# EnergyIQ.Base archives (src/blueprints/EnergyIQ.Base/seed-data/archives): one RawArchive per
+# measured type, power in kW, computed non-negative ImportPower/ExportPower and
+# ChargePower/DischargePower columns for the energy balance (never split a sign with a field filter,
+# AB#7919), plus 5-minute rollups for the resolution-aware line charts.
+#
+# Imported as Status=Created: run octo-cli -c ActivateArchive -id <rtId> once per archive,
+# the RawArchives first, then the RollupArchives.
+dependencies:
+  - System.StreamData-[1.2,2.0)
+  - SiteEnergy-[1.0,2.0)
+entities:
+
+  # Inverter: AC and DC power (kW), raw SunSpec operating state
+  - rtId: 6b11680a000000000000b001
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyInverterArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/Inverter
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: AcPower
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: DcPower
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: OperatingState
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+
+  # Grid coupling point: signed ActivePower (+ import, - export) in kW, split into two non-negative computed columns
+  - rtId: 6b11680a000000000000b002
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyGridConnectionArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ActivePower
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ''
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Name
+                value: ImportPower
+              - id: System.StreamData/CkArchiveColumn.Formula
+                value: 'if(activepower > 0, activepower, 0)'
+              - id: System.StreamData/CkArchiveColumn.ResultType
+                value: 3
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ''
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Name
+                value: ExportPower
+              - id: System.StreamData/CkArchiveColumn.Formula
+                value: 'if(activepower < 0, -activepower, 0)'
+              - id: System.StreamData/CkArchiveColumn.ResultType
+                value: 3
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+
+  # Site: derived house load in kW (inverter AC power + grid import - grid export)
+  - rtId: 6b11680a000000000000b003
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergySiteArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/Site
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: HouseLoad
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+
+  # Battery: state of charge and power (rows only once ReadModbusRegister@2, AB#9407, reads the float32 battery registers)
+  - rtId: 6b11680a000000000000b004
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyBatteryStorageArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/BatteryStorage
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: StateOfCharge
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ChargingPower
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ''
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Name
+                value: ChargePower
+              - id: System.StreamData/CkArchiveColumn.Formula
+                value: 'if(chargingpower > 0, chargingpower, 0)'
+              - id: System.StreamData/CkArchiveColumn.ResultType
+                value: 3
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: DischargingPower
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ''
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Name
+                value: DischargePower
+              - id: System.StreamData/CkArchiveColumn.Formula
+                value: 'if(coalesce(chargingpower, 0) < 0, -chargingpower, if(coalesce(dischargingpower, 0) > 0, dischargingpower, 0))'
+              - id: System.StreamData/CkArchiveColumn.ResultType
+                value: 3
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+
+  # PV system: current PV output in kW (= inverter AC power of the hybrid inverter; the EnergyIQ energy-flow widgets read PhotovoltaicSystem.TotalCurrentPower)
+  - rtId: 6b11680a000000000000b005
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyPhotovoltaicSystemArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/PhotovoltaicSystem
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: TotalCurrentPower
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+
+  # 5-minute AVG/MIN/MAX rollup of SiteEnergyInverterArchive (columns mirror RollupColumnGenerator).
+  - rtId: 6b11680a000000000000b101
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyInverterRollup5m
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/Inverter
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: acpower_avg_sum
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: acpower_avg_count
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: acpower_min
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: acpower_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: dcpower_avg_sum
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: dcpower_avg_count
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: dcpower_min
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: dcpower_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b001'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 300000
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 120000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: AcPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 0
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: AcPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 1
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: AcPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: DcPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 0
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: DcPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 1
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: DcPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2
+
+  # 5-minute AVG/MIN/MAX rollup of SiteEnergyGridConnectionArchive (columns mirror RollupColumnGenerator).
+  - rtId: 6b11680a000000000000b102
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyGridConnectionRollup5m
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: activepower_avg_sum
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: activepower_avg_count
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: activepower_min
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: activepower_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b002'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 300000
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 120000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ActivePower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 0
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ActivePower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 1
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ActivePower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2
+
+  # 5-minute AVG/MIN/MAX rollup of SiteEnergySiteArchive (columns mirror RollupColumnGenerator).
+  - rtId: 6b11680a000000000000b103
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergySiteRollup5m
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/Site
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: houseload_avg_sum
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: houseload_avg_count
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: houseload_min
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: houseload_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b003'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 300000
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 120000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: HouseLoad
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 0
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: HouseLoad
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 1
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: HouseLoad
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2
+
+  # 5-minute AVG/MIN/MAX rollup of SiteEnergyPhotovoltaicSystemArchive (columns mirror RollupColumnGenerator).
+  - rtId: 6b11680a000000000000b105
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyPhotovoltaicSystemRollup5m
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/PhotovoltaicSystem
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: totalcurrentpower_avg_sum
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: totalcurrentpower_avg_count
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: totalcurrentpower_min
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: totalcurrentpower_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b005'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 300000
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 120000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: TotalCurrentPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 0
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: TotalCurrentPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 1
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: TotalCurrentPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2

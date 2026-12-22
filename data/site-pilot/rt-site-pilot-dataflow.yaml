@@ -1,0 +1,332 @@
+$schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
+dependencies:
+  - System.Communication-[4.5,5.0)
+  - SiteEnergy-[1.0,2.0)
+
+# DataFlow of the AB#11680 pilot site: read-only Modbus TCP / SunSpec polling of the SolarEdge
+# hybrid inverter on the edge device, scaling and archiving in the tenant's Mesh Adapter.
+#
+#   Edge Pipeline (Modbus adapter on the edge deployment site)
+#     FromPolling@1 every 10 s -> ReadModbusRegister@1 (function code 3 only, no write node)
+#     -> BufferData@1 1 min -> ToPipelineDataEvent@1 -> Mesh Pipeline
+#   Mesh Pipeline (Mesh Adapter 670000000000000000000002)
+#     per reading: value * 10^SF / 1000 (W -> kW) with ExecuteCSharp@1, house load, CreateUpdateInfo
+#     -> SaveStreamDataInArchive@1 (Inverter, GridConnection, Site archives) -> ApplyChanges@1
+#
+# BEFORE IMPORT replace MODBUS_HOST with the inverter's LAN address (never commit the real address).
+# ReadModbusRegister@1 always connects to TCP port 502 with unit id 1 (octo-plug-modbus
+# OctoModbusClient.Port, EasyModbus default unit id): the inverter's Modbus TCP port has to be set
+# to 502 in SolarEdge SetApp. ReadModbusRegister@1 reads ONE register per value, so only 16-bit
+# registers are mapped here; 32-bit energy counters and the float32 battery registers follow with
+# ReadModbusRegister@2 (AB#9407).
+#
+# SunSpec registers (PDU addresses as in the SolarEdge SunSpec technical note, inverter model 103,
+# meter 1 model 20x at 40188):
+#   40083 I_AC_Power   int16 W     40084 I_AC_Power_SF int16
+#   40100 I_DC_Power   int16 W     40101 I_DC_Power_SF int16
+#   40107 I_Status     uint16 (1 Off, 2 Sleeping, 3 Starting, 4 MPPT, 5 Throttled, 6 Shutting down, 7 Fault, 8 Standby)
+#   40206 M_AC_Power   int16 W     40210 M_AC_Power_SF int16
+# Meter sign: SolarEdge reports M_AC_Power positive = export. The mesh pipeline multiplies by
+# gridSign (-1) to get the EnergyIQ convention ActivePower positive = import. Verify on site against
+# the SolarEdge display; if the meter reports the other way, set gridSign to 1.
+# 0x8000 (-32768) is SunSpec "not implemented" for int16 values and scale factors: the value is
+# dropped (null) instead of written as a huge negative power.
+entities:
+  # ------------------------------------------------------------
+  # Edge deployment site and Modbus adapter
+  # ------------------------------------------------------------
+  - rtId: 6b11680a0000000000000c01
+    ckTypeId: System.Communication/DeploymentSite
+    attributes:
+      - id: System/Name
+        value: mm-octo-mesh-edge-0004
+      - id: System/Description
+        value: >-
+          Edge deployment site of the pilot site (AB#11680). The communication operator runs in
+          edge mode on the device and registers itself; it is not rolled out centrally.
+      - id: System.Communication/Environment
+        value: 0   # Edge
+    associations: []
+
+  - rtId: 6b11680a0000000000000c02
+    ckTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: Modbus Pilotstandort
+      - id: System.Communication/AdapterConfiguration
+        value: ""
+      - id: System.Communication/ChartName
+        value: octo-modbus-plug
+      # Empty: the operator pulls the newest chart of the repository it is wired to.
+      - id: System.Communication/ChartVersion
+        value: ""
+      - id: System.Communication/DeploymentState
+        value: 0   # Undeployed
+    associations:
+      - roleId: System.Communication/Hosts
+        targetRtId: 6b11680a0000000000000c01
+        targetCkTypeId: System.Communication/DeploymentSite
+
+  - rtId: 6b11680a0000000000000c03
+    ckTypeId: System.Communication/DataFlow
+    attributes:
+      - id: System/Name
+        value: Pilotstandort Energie
+      - id: System/Description
+        value: >-
+          Reads inverter and grid meter over Modbus TCP / SunSpec on the edge (read-only) and
+          archives the scaled values through the Mesh Adapter.
+
+  # ------------------------------------------------------------
+  # Edge Pipeline: read-only poll of the 16-bit SunSpec registers
+  # ------------------------------------------------------------
+  - rtId: 6b11680a0000000000000c04
+    ckTypeId: System.Communication/Pipeline
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000c03
+        targetCkTypeId: System.Communication/DataFlow
+      - roleId: System.Communication/Executes
+        targetRtId: 6b11680a0000000000000c02
+        targetCkTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: Edge Pipeline Pilotstandort
+      - id: System/Enabled
+        value: true
+      - id: System.Communication/PipelineDefinition
+        value: |-
+          triggers:
+            - type: FromPolling@1
+              interval: 00:00:10
+          transformations:
+            - type: ReadModbusRegister@1
+              serverConfigurations:
+                - server: MODBUS_HOST
+                  timeStampPath: $.timestamp
+                  mappings:
+                    - register: 40083
+                      valueType: INT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.acPower
+                    - register: 40084
+                      valueType: INT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.acPowerSf
+                    - register: 40100
+                      valueType: INT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.dcPower
+                    - register: 40101
+                      valueType: INT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.dcPowerSf
+                    - register: 40107
+                      valueType: UINT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.status
+                    - register: 40206
+                      valueType: INT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.meterPower
+                    - register: 40210
+                      valueType: INT16
+                      registerType: ReadHoldingRegister
+                      targetPath: $.meterPowerSf
+            - type: BufferData@1
+              bufferTime: 00:01:00
+              transformations:
+                - type: ToPipelineDataEvent@1
+                  description: Load to event hub
+                  targetPath: $.data
+                  targetPipelineRtId: 6b11680a0000000000000c05
+
+  # ------------------------------------------------------------
+  # Mesh Pipeline: scale, derive house load, archive, apply
+  # ------------------------------------------------------------
+  - rtId: 6b11680a0000000000000c05
+    ckTypeId: System.Communication/Pipeline
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000c03
+        targetCkTypeId: System.Communication/DataFlow
+      - roleId: System.Communication/Executes
+        targetRtId: '670000000000000000000002'
+        targetCkTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: Mesh Pipeline Pilotstandort
+      - id: System/Enabled
+        value: true
+      - id: System.Communication/PipelineDefinition
+        value: |-
+          triggers:
+            - type: FromPipelineDataEvent@1
+              description: Readings buffered by the edge pipeline
+          transformations:
+            - type: ForEach@1
+              iterationPath: $.data
+              targetPath: $.x
+              documentMode: REPLACE
+              mergePath: $._updateItems
+              transformations:
+                # SunSpec value * 10^SF, W -> kW, times a sign; 0x8000 = not implemented -> null.
+                # The four nodes share one script text, so it compiles once.
+                - type: ExecuteCSharp@1
+                  description: inverter AC power kW
+                  targetPath: $.key.acPowerKw
+                  returnType: DOUBLE
+                  code: 'if (v == -32768 || sf == -32768) return null; return v * Math.Pow(10, sf) / 1000.0 * sign;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.acPower
+                      dataType: DOUBLE
+                    - name: sf
+                      valuePath: $.key.acPowerSf
+                      dataType: DOUBLE
+                    - name: sign
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: inverter DC power kW
+                  targetPath: $.key.dcPowerKw
+                  returnType: DOUBLE
+                  code: 'if (v == -32768 || sf == -32768) return null; return v * Math.Pow(10, sf) / 1000.0 * sign;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.dcPower
+                      dataType: DOUBLE
+                    - name: sf
+                      valuePath: $.key.dcPowerSf
+                      dataType: DOUBLE
+                    - name: sign
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: grid active power kW, positive = import
+                  targetPath: $.key.gridPowerKw
+                  returnType: DOUBLE
+                  code: 'if (v == -32768 || sf == -32768) return null; return v * Math.Pow(10, sf) / 1000.0 * sign;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.meterPower
+                      dataType: DOUBLE
+                    - name: sf
+                      valuePath: $.key.meterPowerSf
+                      dataType: DOUBLE
+                    # SolarEdge meter: positive = export; -1 turns it into positive = import.
+                    - name: sign
+                      value: -1
+                      dataType: DOUBLE
+                # House load = inverter AC power + grid import - grid export (signed grid power).
+                # The battery of the DC-coupled hybrid inverter is behind the inverter's AC output.
+                - type: ExecuteCSharp@1
+                  description: house load kW
+                  targetPath: $.key.houseLoadKw
+                  returnType: DOUBLE
+                  code: 'if (a == -32768 || asf == -32768 || m == -32768 || msf == -32768) return null; return Math.Max(0.0, a * Math.Pow(10, asf) / 1000.0 + m * Math.Pow(10, msf) / 1000.0 * sign);'
+                  arguments:
+                    - name: a
+                      valuePath: $.key.acPower
+                      dataType: DOUBLE
+                    - name: asf
+                      valuePath: $.key.acPowerSf
+                      dataType: DOUBLE
+                    - name: m
+                      valuePath: $.key.meterPower
+                      dataType: DOUBLE
+                    - name: msf
+                      valuePath: $.key.meterPowerSf
+                      dataType: DOUBLE
+                    # Same sign as the grid power node above.
+                    - name: sign
+                      value: -1
+                      dataType: DOUBLE
+                - type: CreateUpdateInfo@1
+                  description: inverter
+                  targetPath: $._updateItems
+                  targetValueKind: Array
+                  targetValueWriteMode: Append
+                  updateKind: UPDATE
+                  rtId: 6b11680a0000000000000a03
+                  ckTypeId: SiteEnergy/Inverter
+                  timestampPath: $.key.timestamp
+                  attributeUpdates:
+                    - attributeName: AcPower
+                      attributeValueType: Double
+                      valuePath: $.key.acPowerKw
+                    - attributeName: DcPower
+                      attributeValueType: Double
+                      valuePath: $.key.dcPowerKw
+                    - attributeName: OperatingState
+                      attributeValueType: Int
+                      valuePath: $.key.status
+                # The EnergyIQ energy-flow widgets read the PV output from PhotovoltaicSystem.TotalCurrentPower;
+                # for the hybrid inverter it is the inverter's AC power.
+                - type: CreateUpdateInfo@1
+                  description: pv system
+                  targetPath: $._updateItems
+                  targetValueKind: Array
+                  targetValueWriteMode: Append
+                  updateKind: UPDATE
+                  rtId: 6b11680a0000000000000a02
+                  ckTypeId: SiteEnergy/PhotovoltaicSystem
+                  timestampPath: $.key.timestamp
+                  attributeUpdates:
+                    - attributeName: TotalCurrentPower
+                      attributeValueType: Double
+                      valuePath: $.key.acPowerKw
+                - type: CreateUpdateInfo@1
+                  description: grid connection
+                  targetPath: $._updateItems
+                  targetValueKind: Array
+                  targetValueWriteMode: Append
+                  updateKind: UPDATE
+                  rtId: 6b11680a0000000000000a05
+                  ckTypeId: SiteEnergy/GridConnection
+                  timestampPath: $.key.timestamp
+                  attributeUpdates:
+                    - attributeName: ActivePower
+                      attributeValueType: Double
+                      valuePath: $.key.gridPowerKw
+                - type: CreateUpdateInfo@1
+                  description: site house load
+                  targetPath: $._updateItems
+                  targetValueKind: Array
+                  targetValueWriteMode: Append
+                  updateKind: UPDATE
+                  rtId: 6b11680a0000000000000a01
+                  ckTypeId: SiteEnergy/Site
+                  timestampPath: $.key.timestamp
+                  attributeUpdates:
+                    - attributeName: HouseLoad
+                      attributeValueType: Double
+                      valuePath: $.key.houseLoadKw
+            - type: Flatten@1
+              path: $.x[*][*]
+              targetPath: $._updateItems
+            - type: Project@1
+              fields:
+                - path: $.x
+            # One node per archive: each archive only takes rows of its own TargetCkTypeId.
+            - type: SaveStreamDataInArchive@1
+              description: archive inverter
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b001
+            - type: SaveStreamDataInArchive@1
+              description: archive grid connection
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b002
+            - type: SaveStreamDataInArchive@1
+              description: archive site house load
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b003
+            - type: SaveStreamDataInArchive@1
+              description: archive pv system
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b005
+            - type: FilterLatestUpdateInfo@1
+              path: $._updateItems
+              targetPath: $._updateItems
+            - type: ApplyChanges@1
+              path: $._updateItems

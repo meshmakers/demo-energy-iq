@@ -1,0 +1,10 @@
+$schema: https://schemas.meshmakers.cloud/construction-kit-meta.schema.json
+# Stripped-down site energy model for a single residential/commercial site with PV,
+# home battery, grid meter and (read-only) heat pump (AB#11680). Element shapes and
+# names are copied from EnergyIQ (src/EnergyIqCkModel) so that the EnergyIQ boards can
+# be adapted by replacing the model prefix, and the model can later be folded into the
+# AB#11025 outcome. Deviations from EnergyIQ are listed in README.md next to this project.
+dependencies:
+- Basic-[2.5,3.0)
+- Basic.Energy-[1.10,2.0)
+modelId: SiteEnergy-1.0.0

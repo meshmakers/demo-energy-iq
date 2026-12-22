@@ -1,0 +1,10 @@
+$schema: https://schemas.meshmakers.cloud/construction-kit-elements.schema.json
+# Copied from EnergyIQ: origin = system (DistributionSystem / PhotovoltaicSystem),
+# target = member. Outbound SystemMembers on the system, inbound MemberOfSystem on the member.
+associationRoles:
+- id: SystemMembers
+  inboundName: MemberOfSystem
+  outboundName: SystemMembers
+  inboundMultiplicity: N
+  outboundMultiplicity: N
+  description: "Members of a logical system (electrical DistributionSystem of the site, PhotovoltaicSystem). N:N."

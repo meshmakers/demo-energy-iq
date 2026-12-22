@@ -1,0 +1,124 @@
+$schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
+dependencies:
+  - SiteEnergy-[1.0,2.0)
+
+# Pilot site of AB#11680 (single site in its own tenant, SiteEnergy model).
+#
+# NO SITE DATA IN THIS FILE: no address, owner, coordinates, serial numbers, meter numbers or IP
+# addresses. Names are generic ("Pilotstandort"); the real names may be changed in the tenant.
+# Ratings are the nameplate values of the installed product types (SolarEdge SE10K-RWB48 hybrid
+# inverter, SolarEdge Home Battery 48V 19.4 kWh); they identify no site.
+#
+#   Site "Pilotstandort" (a01)
+#   |- Inverter "Wechselrichter" (a03)          (System/ParentChild -> Site)
+#   |- BatteryStorage "Batteriespeicher" (a04)  (System/ParentChild -> Site)
+#   |- GridConnection "Netzanschluss" (a05)     (System/ParentChild -> Site)
+#   '- HeatPump "Waermepumpe" (a06)             (System/ParentChild -> Site, read-only, no data yet)
+#
+# Logical grouping (same pattern as EnergyIQ Firmianstrasse/Fusch), SiteEnergy/SystemMembers:
+#   DistributionSystem "Elektrisch Pilotstandort" (a10) -> PhotovoltaicSystem (a02), GridConnection (a05)
+#   PhotovoltaicSystem "PV-Anlage Pilotstandort" (a02)  -> Inverter (a03), BatteryStorage (a04)
+#
+# The mesh pipeline (rt-site-pilot-dataflow.yaml) writes to these rtIds.
+entities:
+  - rtId: 6b11680a0000000000000a01
+    ckTypeId: SiteEnergy/Site
+    attributes:
+      - id: System/Name
+        value: Pilotstandort
+      - id: System/Description
+        value: Pilotstandort mit PV, Heimspeicher, Netzzaehler und Waermepumpe (AB#11680)
+
+  - rtId: 6b11680a0000000000000a10
+    ckTypeId: SiteEnergy/DistributionSystem
+    attributes:
+      - id: System/Name
+        value: Elektrisch Pilotstandort
+      - id: SiteEnergy/DistributionSystemTypeValue
+        value: 3  # Electrical
+    associations:
+      - roleId: SiteEnergy/SystemMembers
+        targetRtId: 6b11680a0000000000000a02
+        targetCkTypeId: SiteEnergy/PhotovoltaicSystem
+      - roleId: SiteEnergy/SystemMembers
+        targetRtId: 6b11680a0000000000000a05
+        targetCkTypeId: SiteEnergy/GridConnection
+
+  - rtId: 6b11680a0000000000000a02
+    ckTypeId: SiteEnergy/PhotovoltaicSystem
+    attributes:
+      - id: SiteEnergy/Identifier
+        value: PV-PILOT
+      - id: System/Name
+        value: PV-Anlage Pilotstandort
+    associations:
+      - roleId: SiteEnergy/SystemMembers
+        targetRtId: 6b11680a0000000000000a03
+        targetCkTypeId: SiteEnergy/Inverter
+      - roleId: SiteEnergy/SystemMembers
+        targetRtId: 6b11680a0000000000000a04
+        targetCkTypeId: SiteEnergy/BatteryStorage
+
+  - rtId: 6b11680a0000000000000a03
+    ckTypeId: SiteEnergy/Inverter
+    attributes:
+      - id: SiteEnergy/Identifier
+        value: WR-PILOT
+      - id: System/Name
+        value: Wechselrichter
+      - id: System/Description
+        value: SolarEdge Hybrid-Wechselrichter, Modbus TCP / SunSpec
+      - id: SiteEnergy/RatedPowerKVA
+        value: 10.0
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000a01
+        targetCkTypeId: SiteEnergy/Site
+
+  - rtId: 6b11680a0000000000000a04
+    ckTypeId: SiteEnergy/BatteryStorage
+    attributes:
+      - id: SiteEnergy/Identifier
+        value: BAT-PILOT
+      - id: System/Name
+        value: Batteriespeicher
+      - id: System/Description
+        value: SolarEdge Home Battery 48V (Werte folgen mit ReadModbusRegister@2, AB#9407)
+      - id: SiteEnergy/RatedCapacityKWh
+        value: 19.4
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000a01
+        targetCkTypeId: SiteEnergy/Site
+
+  - rtId: 6b11680a0000000000000a05
+    ckTypeId: SiteEnergy/GridConnection
+    attributes:
+      - id: SiteEnergy/MeterIdentifier
+        value: NETZ-PILOT
+      - id: System/Name
+        value: Netzanschluss
+      - id: System/Description
+        value: Import-/Exportzaehler am Netzanschlusspunkt (ueber den Wechselrichter gelesen)
+      - id: SiteEnergy/GridConnectionDirectionValue
+        value: 2  # Bidirectional
+      - id: SiteEnergy/IsMainConnection
+        value: true
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000a01
+        targetCkTypeId: SiteEnergy/Site
+
+  - rtId: 6b11680a0000000000000a06
+    ckTypeId: SiteEnergy/HeatPump
+    attributes:
+      - id: SiteEnergy/Identifier
+        value: WP-PILOT
+      - id: System/Name
+        value: Waermepumpe
+      - id: System/Description
+        value: Waermepumpe, nur lesend (Werte folgen, AB#11680 Kriterium 10)
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000a01
+        targetCkTypeId: SiteEnergy/Site

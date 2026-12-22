@@ -1,0 +1,167 @@
+$schema: https://schemas.meshmakers.cloud/construction-kit-elements.schema.json
+# Type ids and attribute names follow EnergyIQ; see README.md for the deviations.
+types:
+- typeId: Site
+  derivedFromCkTypeId: ${Basic}/Tree
+  description: "Site/location - root of the site's tree (IFC: IfcSite). The devices hang below it via System/ParentChild."
+  attributes:
+  - id: ${this}/LongName
+    name: LongName
+    isOptional: true
+  - id: ${this}/RefLatitude
+    name: RefLatitude
+    isOptional: true
+  - id: ${this}/RefLongitude
+    name: RefLongitude
+    isOptional: true
+  - id: ${this}/EnergyPrice
+    name: EnergyPrice
+    isOptional: true
+  - id: ${this}/Co2Factor
+    name: Co2Factor
+    isOptional: true
+  - id: ${this}/HouseLoad
+    name: HouseLoad
+    isOptional: true
+
+- typeId: DistributionSystem
+  derivedFromCkTypeId: ${Basic}/NamedEntity
+  description: "Electrical system of the site - groups GridConnection and PhotovoltaicSystem via SystemMembers, like the electrical DistributionSystem the EnergyIQ boards' site selector lists."
+  attributes:
+  - id: ${this}/DistributionSystemTypeValue
+    name: SystemType
+    isOptional: true
+  associations:
+  - id: ${this}/SystemMembers
+    targetCkTypeId: ${Basic}/NamedEntity
+
+- typeId: PhotovoltaicSystem
+  derivedFromCkTypeId: ${Basic}/NamedEntity
+  description: "Photovoltaic system - logical grouping of inverter and battery (IFC: IfcSystem). Member of the site's electrical DistributionSystem."
+  attributes:
+  - id: ${this}/Identifier
+    name: Identifier
+  - id: ${this}/TotalRatedPowerKWp
+    name: TotalRatedPower
+    isOptional: true
+  - id: ${this}/TotalCurrentPowerKW
+    name: TotalCurrentPower
+    isOptional: true
+  - id: ${this}/TotalEnergyProducedKWh
+    name: TotalEnergyProduced
+    isOptional: true
+  - id: ${this}/GridFeedIn
+    name: GridFeedIn
+    isOptional: true
+  - id: ${this}/SelfConsumption
+    name: SelfConsumption
+    isOptional: true
+  associations:
+  - id: ${this}/SystemMembers
+    targetCkTypeId: ${Basic}/NamedEntity
+
+- typeId: Inverter
+  derivedFromCkTypeId: ${Basic}/TreeNode
+  description: "PV / hybrid inverter (IFC: IfcUnitaryEquipment), read over Modbus TCP / SunSpec."
+  attributes:
+  - id: ${this}/Identifier
+    name: Identifier
+  - id: ${this}/RatedPowerKVA
+    name: RatedPower
+    isOptional: true
+  - id: ${this}/DcPower
+    name: DcPower
+    isOptional: true
+  - id: ${this}/AcPower
+    name: AcPower
+    isOptional: true
+  - id: ${this}/EnergyProducedKWh
+    name: EnergyProduced
+    isOptional: true
+  - id: ${this}/InverterOperatingState
+    name: OperatingState
+    isOptional: true
+  - id: ${this}/IsRunning
+    name: IsRunning
+    isOptional: true
+  - id: ${this}/FaultState
+    name: FaultState
+    isOptional: true
+
+- typeId: BatteryStorage
+  derivedFromCkTypeId: ${Basic}/TreeNode
+  description: "Battery storage system (IFC: IfcElectricFlowStorageDevice), member of the PhotovoltaicSystem."
+  attributes:
+  - id: ${this}/Identifier
+    name: Identifier
+  - id: ${this}/RatedCapacityKWh
+    name: RatedCapacity
+    isOptional: true
+  - id: ${this}/StateOfCharge
+    name: StateOfCharge
+    isOptional: true
+  - id: ${this}/ChargingPower
+    name: ChargingPower
+    isOptional: true
+  - id: ${this}/DischargingPower
+    name: DischargingPower
+    isOptional: true
+  - id: ${this}/IsRunning
+    name: IsRunning
+    isOptional: true
+  - id: ${this}/FaultState
+    name: FaultState
+    isOptional: true
+
+- typeId: GridConnection
+  derivedFromCkTypeId: ${Basic}/TreeNode
+  description: "Grid coupling point with the import/export meter; signed ActivePower (positive = import, negative = export) as in EnergyIQ."
+  attributes:
+  - id: ${this}/MeterIdentifier
+    name: MeterIdentifier
+  - id: ${this}/GridConnectionDirectionValue
+    name: Direction
+  - id: ${this}/IsMainConnection
+    name: IsMainConnection
+    isOptional: true
+  - id: ${this}/ImportedEnergy
+    name: ImportedEnergy
+    isOptional: true
+  - id: ${this}/ExportedEnergy
+    name: ExportedEnergy
+    isOptional: true
+  - id: ${this}/ActivePower
+    name: ActivePower
+    isOptional: true
+  associations:
+  - id: ${this}/FormalMeteringPoint
+    targetCkTypeId: ${Basic.Energy}/MeteringPoint
+
+- typeId: HeatPump
+  derivedFromCkTypeId: ${Basic}/TreeNode
+  description: "Heat pump, read-only (IFC: IfcUnitaryEquipment/HEATPUMP)."
+  attributes:
+  - id: ${this}/Identifier
+    name: Identifier
+    isOptional: true
+  - id: ${this}/HeatPumpOperatingModeValue
+    name: OperatingMode
+    isOptional: true
+  - id: ${this}/SupplyTemp
+    name: SupplyTemp
+    isOptional: true
+  - id: ${this}/ReturnTemp
+    name: ReturnTemp
+    isOptional: true
+  - id: ${this}/DomesticHotWaterTemp
+    name: DomesticHotWaterTemp
+    isOptional: true
+  - id: ${this}/PowerConsumption
+    name: PowerConsumption
+    isOptional: true
+  - id: ${this}/IsRunning
+    name: IsRunning
+    isOptional: true
+  - id: ${this}/FaultState
+    name: FaultState
+    isOptional: true

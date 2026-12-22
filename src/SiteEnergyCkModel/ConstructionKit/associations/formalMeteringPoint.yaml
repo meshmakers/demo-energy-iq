@@ -1,0 +1,9 @@
+$schema: https://schemas.meshmakers.cloud/construction-kit-elements.schema.json
+# Copied from EnergyIQ.
+associationRoles:
+- id: FormalMeteringPoint
+  inboundName: LinkedMeters
+  outboundName: FormalAnchor
+  inboundMultiplicity: N
+  outboundMultiplicity: ZeroOrOne
+  description: "Optional link from a GridConnection to a formal Basic.Energy/MeteringPoint carrying the metering point number and EDA state."
