@@ -3,17 +3,22 @@ dependencies:
   - System.Communication-[4.5,5.0)
 
 # LOCAL VERIFICATION ONLY (lane stack, test tenants) - never import on a production tenant.
+# LOCAL VERIFICATION ONLY (lane stack, test tenants) - never import on a production tenant.
 #
 # Replaces the edge half of rt-site-pilot-dataflow.yaml with a recorded SunSpec register set: the
-# pipeline runs on the Mesh Adapter, emits the same document shape ReadModbusRegister@1 writes
-# ($.timestamp + one raw int16 value per mapping) and sends it to the unchanged Mesh Pipeline.
+# pipeline runs on the Mesh Adapter and sends the Mesh Pipeline the document the edge pipeline sends
+# ($.data = array of readings, each with $.timestamp + one raw int16 value per mapping).
+# Two limits of the Mesh Adapter shape it (found in the lane run of 2026-12-22):
+# - FromPolling@1 `input` cannot be set in a YAML definition (the adapter cannot deserialize its
+#   JsonNode), so the raw values are set with SetPrimitiveValue@1;
+# - BufferData@1 fails on the Mesh Adapter when it flushes ("EtlContextFactory for
+#   'IMeshEtlContext' not set"), so a one-element ForEach@1 builds the $.data array instead.
 # Recorded set (raw register values, see the register list in rt-site-pilot-dataflow.yaml):
 #   acPower 31000, acPowerSf -1  -> 3.100 kW inverter AC power
 #   dcPower  3300, dcPowerSf  0  -> 3.300 kW DC power
 #   status 4 (MPPT)
 #   meterPower 12500, meterPowerSf -1 -> 1.250 kW export -> ActivePower -1.250 kW
 #   house load = 3.100 - 1.250 = 1.850 kW
-entities:
   - rtId: 6b11680a0000000000000c06
     ckTypeId: System.Communication/Pipeline
     associations:
@@ -33,22 +38,47 @@ entities:
           triggers:
             - type: FromPolling@1
               interval: 00:00:10
-              input:
-                acPower: 31000
-                acPowerSf: -1
-                dcPower: 3300
-                dcPowerSf: 0
-                status: 4
-                meterPower: 12500
-                meterPowerSf: -1
           transformations:
-            - type: DateTime@1
-              operation: NOW
-              targetPath: $.timestamp
-            - type: BufferData@1
-              bufferTime: 00:00:30
+            - type: SetArrayOfPrimitiveValues@1
+              targetPath: $.samples
+              values: [0]
+            - type: ForEach@1
+              iterationPath: $.samples
+              targetPath: $.data
+              mergePath: $.sample
               transformations:
-                - type: ToPipelineDataEvent@1
-                  description: Load to event hub
-                  targetPath: $.data
-                  targetPipelineRtId: 6b11680a0000000000000c05
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.timestamp
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.acPower
+                  value: 31000
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.acPowerSf
+                  value: -1
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.dcPower
+                  value: 3300
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.dcPowerSf
+                  value: 0
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.status
+                  value: 4
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meterPower
+                  value: 12500
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meterPowerSf
+                  value: -1
+                  valueType: Int
+            - type: ToPipelineDataEvent@1
+              path: $.data
+              targetPath: $.data
+              targetPipelineRtId: 6b11680a0000000000000c05
