@@ -108,6 +108,8 @@ stages:
             parameters:
               constructionKitPaths:
                 - 'src/EnergyIqCkModel/ConstructionKit'
+                # SiteEnergy pilot model (AB#11680), published like EnergyIQ.
+                - 'src/SiteEnergyCkModel/ConstructionKit'
           # ---- Blueprint: validate + publish through the shared step (AB#7996) ----
           # Runs AFTER the CK step, so the EnergyIQ floor in blueprint.yaml resolves
           # against a model this run has already published. Same routing: schema and
@@ -120,6 +122,8 @@ stages:
             parameters:
               blueprintPaths:
                 - 'src/blueprints/EnergyIQ.Base'
+                # SiteEnergy pilot content (AB#11680); runs after the CK step, so its SiteEnergy floor resolves.
+                - 'src/blueprints/SiteEnergy.Pilot'
 #          - template: build-and-push-docker-image.yml
 #            parameters:
 #              PublicRegistryServiceConnection: $(DockerRegistryPublicAcrConnection)

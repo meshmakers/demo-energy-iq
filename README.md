@@ -348,6 +348,12 @@ otherwise). A push to `main` publishes to the private catalog (test-2). staging-
 an `r*` tag (private + public catalog) and only with **Gerald's go per cluster**, with `DumpTenant` before
 and entity counts per in-scope type before/after. No `ImportRt` of the blueprint files against staging or prod.
 
+## SiteEnergy pilot (AB#11680)
+
+A stripped-down model (`src/SiteEnergyCkModel`, `SiteEnergy-1.0.0`) and blueprint (`src/blueprints/SiteEnergy.Pilot`) for
+one site with PV, home battery, grid meter and a read-only heat pump, fed from an edge device over Modbus TCP / SunSpec.
+Master data and the DataFlow are tenant data in `data/site-pilot`. Runbook and register map: `docs/site-pilot.md`.
+
 ## CI/CD (Azure DevOps)
 
 `devops-build/azure-pipelines.yml` runs on the self-hosted `meshmakers-ci-agents`:

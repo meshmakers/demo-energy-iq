@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- AB#11680: **SiteEnergy pilot (single site, read-only edge Modbus/SunSpec)**. New CK model `SiteEnergy-1.0.0`
+  (`src/SiteEnergyCkModel`, a stripped-down model on EnergyIQ type and attribute names, deviations in its README), blueprint
+  `SiteEnergy.Pilot-1.0.0` (5 raw + 4 rollup archives, process diagram copy, MeshBoard "Energie Pilotstandort"),
+  generic master data and the read-only DataFlow in `data/site-pilot` (edge: `ReadModbusRegister@1` on the 16-bit SunSpec
+  registers, function code 3 only; mesh: 10^SF scaling to kW, house load), CI validates and publishes both like EnergyIQ.
+  Runbook, register map and the `ReadModbusRegister@1` limits (port 502, no 32-bit/float32): `docs/site-pilot.md`.
+
 - AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
   "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,
   `LoxoneConfiguration` by well-known name) get `take: 100`. Both reads are filtered to one key and return one entity
