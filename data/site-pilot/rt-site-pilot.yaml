@@ -83,7 +83,7 @@ entities:
       - id: System/Name
         value: Batteriespeicher
       - id: System/Description
-        value: SolarEdge Home Battery 48V (Werte folgen mit ReadModbusRegister@2, AB#9407)
+        value: SolarEdge Home Battery 48V (Werte über ReadModbusRegister@2, Registerprofil noch unverifiziert, AB#11686)
       - id: SiteEnergy/RatedCapacityKWh
         value: 19.4
     associations:

@@ -5,9 +5,13 @@
 - AB#11680: **SiteEnergy pilot (single site, read-only edge Modbus/SunSpec)**. New CK model `SiteEnergy-1.0.0`
   (`src/SiteEnergyCkModel`, a stripped-down model on EnergyIQ type and attribute names, deviations in its README), blueprint
   `SiteEnergy.Pilot-1.0.0` (5 raw + 4 rollup archives, process diagram copy, MeshBoard "Energie Pilotstandort"),
-  generic master data and the read-only DataFlow in `data/site-pilot` (edge: `ReadModbusRegister@1` on the 16-bit SunSpec
-  registers, function code 3 only; mesh: 10^SF scaling to kW, house load), CI validates and publishes both like EnergyIQ.
-  Runbook, register map and the `ReadModbusRegister@1` limits (port 502, no 32-bit/float32): `docs/site-pilot.md`.
+  generic master data and the read-only DataFlow in `data/site-pilot` (edge: `ReadModbusRegister@2` with the
+  `solaredge-inverter`/`-meter`/`-battery` profiles of octo-modbus-plug 3.5.118, port 502, function code 3 only, scale
+  factors applied in the same block read; mesh: kW, grid sign from the on-site measurement (SolarEdge meter positive =
+  export, `ActivePower` positive = import), house load = AC output + grid import, PV on the hybrid inverter =
+  `I_DC_Power` + `B_Power` instead of the AC power, battery charge/discharge; PV and battery values depend on the
+  unverified battery profile, AB#11686), CI validates and publishes both like EnergyIQ. The local simulation sends a
+  reading with the values measured on site. Runbook, register map, sign convention and hybrid note: `docs/site-pilot.md`.
 
 - AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
   "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,
