@@ -353,6 +353,9 @@ and entity counts per in-scope type before/after. No `ImportRt` of the blueprint
 A stripped-down model (`src/SiteEnergyCkModel`, `SiteEnergy-1.0.0`) and blueprint (`src/blueprints/SiteEnergy.Pilot`) for
 one site with PV, home battery, grid meter and a read-only heat pump, fed from an edge device over Modbus TCP / SunSpec.
 Master data and the DataFlow are tenant data in `data/site-pilot`. Runbook and register map: `docs/site-pilot.md`.
+The board shows live energy flow, the time of the last value, kWh balance and self-sufficiency of the chosen range,
+a daily balance and 15-minute grid import peaks per day and month; widgets, rollups and limits: `docs/site-pilot.md`,
+section "Board".
 
 ## CI/CD (Azure DevOps)
 

@@ -7,10 +7,16 @@ $schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
 #   Energiefluss live      process widget, copy of the EnergyIQ diagram "Energiefluss live";
 #                          bindings netz (GridConnection.activePower), pv (PhotovoltaicSystem.totalCurrentPower),
 #                          batterie (BatteryStorage); wallbox and device nodes have no binding and show '-'
+#   Berechnung             markdown: house-load formula, integration method, windows, limits
+#   Letzter Wert ...       time of the newest row of the grid, inverter and battery archives
+#   kWh tiles, Hausverbrauch, Autarkie, Tagesbilanz, Bezugsspitzen  criterion 4 (section at the end)
 #   Netz / PV / Hausverbrauch  line charts on the raw archives, resolution-aware over the 5-minute rollups
 #
-# House load (Hausverbrauch) = inverter AC power + grid import - grid export, computed by the mesh
-# pipeline (data/site-pilot/rt-site-pilot-dataflow.yaml) and stored as SiteEnergy/Site.HouseLoad.
+# Board time filter default: last 7 days (the "chosen range"); "Tag" in the toolbar = today.
+# House load on the energy widgets = PV + grid import + battery discharge - grid export - battery
+# charge (criterion 4). The line chart "Hausverbrauch" shows SiteEnergy/Site.HouseLoad of the mesh
+# pipeline (data/site-pilot/rt-site-pilot-dataflow.yaml) = inverter AC power + grid import - grid
+# export; both agree up to the inverter's conversion losses (about 0.04 kW on 2026-12-24).
 # Imported as Status=Created like every board seed; the archives come from
 # seed-data/archives/rt-archives-siteenergy.yaml and must be activated first.
 dependencies:
@@ -62,9 +68,9 @@ entities:
         value: "Energie Pilotstandort"
       - id: System/Description
         value: |-
-          Energieübersicht des Pilotstandorts (AB#11680). Energiefluss live: aktuelle Leistung von Netz (+ Bezug, − Einspeisung), PV und Batterie in kW. Darunter Netzleistung, PV-Leistung und Hausverbrauch aus den Stream-Data-Archiven. Hausverbrauch = PV-Wechselrichter AC + Netzbezug − Einspeisung (die Batterie des Hybrid-Wechselrichters liegt DC-seitig hinter dem AC-Ausgang). Batteriewerte folgen mit ReadModbusRegister@2 (AB#9407).
+          Energieübersicht des Pilotstandorts (AB#11680). Energiefluss live: aktuelle Leistung von Netz (+ Bezug, − Einspeisung), PV und Batterie in kW. Darunter Berechnung, Zeit des letzten Werts je Gerät, Energiebilanz und Autarkie des gewählten Zeitraums (Zeitfilter; Tag = heute), Tagesbilanz je Tag, höchste 15-Minuten-Bezugsspitzen je Tag und Monat mit Uhrzeit sowie Netzleistung, PV-Leistung und Hausverbrauch aus den Archiven. Hausverbrauch = PV + Netzbezug + Batterie entladen − Einspeisung − Batterie geladen; Energie = zeitgewichtetes Integral der gespeicherten Leistungswerte (alle 10 s).
           ---MESHBOARD_VARIABLES---
-          {"timeFilter": {"enabled": true, "selection": {"type": "relative", "relativeValue": 24, "relativeUnit": "hours"}}, "autoRefreshSeconds": 60, "entitySelectors": [{"id": "standort", "label": "Standort", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [{"attributePath": "name", "variableName": "standortName"}], "showInToolbar": true, "defaultRtId": "6b11680a0000000000000a10", "filters": [{"attributePath": "systemType", "operator": "EQUALS", "comparisonValue": "ELECTRICAL"}]}, {"id": "netz", "label": "Netzanschluss", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/GridConnection", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "pv", "label": "PV-Anlage", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/PhotovoltaicSystem", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "batterie", "label": "Batterie", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/BatteryStorage"}]}}, {"id": "haus", "label": "Standort (Hausverbrauch)", "ckTypeId": "SiteEnergy/Site", "attributeMappings": [], "showInToolbar": false, "defaultRtId": "6b11680a0000000000000a01"}]}
+          {"timeFilter": {"enabled": true, "selection": {"type": "relative", "relativeValue": 7, "relativeUnit": "days"}}, "autoRefreshSeconds": 60, "entitySelectors": [{"id": "standort", "label": "Standort", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [{"attributePath": "name", "variableName": "standortName"}], "showInToolbar": true, "defaultRtId": "6b11680a0000000000000a10", "filters": [{"attributePath": "systemType", "operator": "EQUALS", "comparisonValue": "ELECTRICAL"}]}, {"id": "netz", "label": "Netzanschluss", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/GridConnection", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "pv", "label": "PV-Anlage", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/PhotovoltaicSystem", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "batterie", "label": "Batterie", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/BatteryStorage"}]}}, {"id": "wechselrichter", "label": "Wechselrichter", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/Inverter"}]}}, {"id": "haus", "label": "Standort (Hausverbrauch)", "ckTypeId": "SiteEnergy/Site", "attributeMappings": [], "showInToolbar": false, "defaultRtId": "6b11680a0000000000000a01"}]}
       - id: System.UI/Dashboard.Columns
         value: 12
       - id: System.UI/Dashboard.RowHeight
@@ -238,7 +244,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 10
+        value: 39
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
@@ -268,7 +274,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 7
       - id: System.UI/DashboardWidget.Row
-        value: 10
+        value: 39
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
@@ -298,7 +304,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 16
+        value: 45
       - id: System.UI/DashboardWidget.ColSpan
         value: 12
       - id: System.UI/DashboardWidget.RowSpan
@@ -313,3 +319,813 @@ entities:
         value: |-
           {"chartType": "line", "categoryField": "timestamp", "seriesGroupField": "name", "valueField": "HouseLoad", "showLegend": true, "legendPosition": "bottom", "showMarkers": false, "showDataBadge": true, "queryName": "Pilot Hausverbrauch (Archiv)", "queryRtId": "6b11680a000000000000d303", "queryFamily": "streamData", "entitySelectorId": "haus", "resolutionAware": true, "requiredAggregation": "AVG"}
           
+
+  # ============================================================
+  # Criterion 4/5 (AB#11680): energy balance, self-sufficiency, peaks, time of the last value
+  #
+  # Window: every kWh tile, the self-sufficiency gauge and the peak table use the board time filter
+  # (the "chosen range"; pick "Tag" = today in the toolbar for today's values). MeshBoard has no
+  # widget-level time window for KPI/gauge/table/bar widgets and no storable "current day" filter,
+  # so "today" and another range are not shown side by side (platform gap, docs/site-pilot.md "Open").
+  #
+  # kWh tiles: Integral (AggregationType 7) of the power columns of the raw archives over the window,
+  # kW x h = kWh, last observation carried forward between the 10 s rows (Energiebilanz pattern of
+  # EnergyIQ.Base, AB#7918/AB#7919). They publish pvEnergyKwh, gridImportKwh, gridExportKwh,
+  # batteryChargeKwh, batteryDischargeKwh for the formulas:
+  #   Verbrauch (house load) = PV + Netzbezug + Batterie entladen - Einspeisung - Batterie geladen
+  #   Autarkie               = 1 - Netzbezug / Verbrauch   (in %, clamped 0-100, '-' without consumption)
+  # Tagesbilanz: one bar group per completed local day from the CalendarDay TimeWeightedAvg rollups
+  # b110/b111/b112 (integral column in kW x ms, valueScale 1/3 600 000 = kWh); Verbrauch and Autarkie
+  # per day are formula series over the same operands.
+  # Peaks: b107 (day) / b108 (month) = Max of the 15-minute average grid import (b106.ImportAvg15m);
+  # the time of a peak comes from the table over b106 sorted by ImportAvg15m (window peak with time).
+  # Time of the last value: newest row of the grid, inverter and battery raw archives (no time filter).
+  # No stale marking: MeshBoard has no age threshold and formulas have no clock (platform gap).
+  # ============================================================
+
+  - rtId: 6b11680a000000000000d411
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Berechnung'
+      - id: System.UI/DashboardWidget.Type
+        value: markdown
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 10
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 6
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 6
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: static
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: ''
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"content": "**Berechnung (AB#11680)**\n\n- **Hausverbrauch** = PV + Netzbezug + Batterie entladen − Einspeisung − Batterie geladen.\n- **Energie (kWh)** = zeitgewichtetes Integral der gespeicherten Leistungswerte (alle 10 s): jeder Wert zählt, bis der nächste kommt (bei einem Datenausfall bis zum nächsten Wert). Keine Zählerstände (folgen mit AB#11749).\n- **Kacheln und Autarkie**: gewählter Zeitraum (Zeitfilter; *Tag* = heute). Autarkie = 1 − Netzbezug / Hausverbrauch.\n- **Tagesbilanz**: abgeschlossene Tage (Europe/Vienna), der laufende Tag erscheint nach Mitternacht.\n- **Spitzen**: höchster 15-Minuten-Mittelwert des Netzbezugs je Tag und Monat; die Uhrzeit steht in der Tabelle der höchsten 15-min-Spitzen im Zeitraum.\n- **Letzter Wert**: Zeit der neuesten Zeile je Gerät. Werte älter als 5 Minuten werden nicht markiert (MeshBoard kann das nicht).", "resolveVariables": false}
+
+  - rtId: 6b11680a000000000000d412
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Letzter Wert Netz'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 7
+      - id: System.UI/DashboardWidget.Row
+        value: 10
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 6
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d315'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "ActivePower", "title": "Netz (kW, + Bezug)", "dataType": "numeric", "format": "1.2-2"}], "pageSize": 1, "sortable": false, "queryName": "Letzter Wert Netz", "queryRtId": "6b11680a000000000000d315", "queryFamily": "streamData", "entitySelectorId": "netz", "ignoreTimeFilter": true, "description": "Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert."}
+
+  - rtId: 6b11680a000000000000d413
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Letzter Wert Wechselrichter'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 7
+      - id: System.UI/DashboardWidget.Row
+        value: 13
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 3
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d316'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "AcPower", "title": "AC (kW)", "dataType": "numeric", "format": "1.2-2"}], "pageSize": 1, "sortable": false, "queryName": "Letzter Wert Wechselrichter", "queryRtId": "6b11680a000000000000d316", "queryFamily": "streamData", "entitySelectorId": "wechselrichter", "ignoreTimeFilter": true, "description": "Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert."}
+
+  - rtId: 6b11680a000000000000d414
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Letzter Wert Batterie'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 10
+      - id: System.UI/DashboardWidget.Row
+        value: 13
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 3
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d317'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "StateOfCharge", "title": "Ladezustand (%)", "dataType": "numeric", "format": "1.0-0"}], "pageSize": 1, "sortable": false, "queryName": "Letzter Wert Batterie", "queryRtId": "6b11680a000000000000d317", "queryFamily": "streamData", "entitySelectorId": "batterie", "ignoreTimeFilter": true, "description": "Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert."}
+
+  - rtId: 6b11680a000000000000d421
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'PV-Erzeugung'
+      - id: System.UI/DashboardWidget.Type
+        value: kpi
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 16
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d304'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"valueAttribute": "_queryValue", "queryMode": "aggregation", "queryValueField": "totalcurrentpower_integral", "valueMultiplier": 1, "suffix": " kWh", "decimalPlaces": 1, "outputVariableName": "pvEnergyKwh", "queryName": "Pilot PV-Erzeugung Energie", "queryRtId": "6b11680a000000000000d304", "queryFamily": "streamData", "entitySelectorId": "pv", "description": "Zeitgewichtetes Integral der Leistung über den gewählten Zeitraum, in kWh."}
+
+  - rtId: 6b11680a000000000000d422
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Netzbezug'
+      - id: System.UI/DashboardWidget.Type
+        value: kpi
+      - id: System.UI/DashboardWidget.Col
+        value: 5
+      - id: System.UI/DashboardWidget.Row
+        value: 16
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d305'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"valueAttribute": "_queryValue", "queryMode": "aggregation", "queryValueField": "importpower_integral", "valueMultiplier": 1, "suffix": " kWh", "decimalPlaces": 1, "outputVariableName": "gridImportKwh", "queryName": "Pilot Netzbezug Energie", "queryRtId": "6b11680a000000000000d305", "queryFamily": "streamData", "entitySelectorId": "netz", "description": "Zeitgewichtetes Integral der Leistung über den gewählten Zeitraum, in kWh."}
+
+  - rtId: 6b11680a000000000000d423
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Einspeisung'
+      - id: System.UI/DashboardWidget.Type
+        value: kpi
+      - id: System.UI/DashboardWidget.Col
+        value: 9
+      - id: System.UI/DashboardWidget.Row
+        value: 16
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d306'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"valueAttribute": "_queryValue", "queryMode": "aggregation", "queryValueField": "exportpower_integral", "valueMultiplier": 1, "suffix": " kWh", "decimalPlaces": 1, "outputVariableName": "gridExportKwh", "queryName": "Pilot Einspeisung Energie", "queryRtId": "6b11680a000000000000d306", "queryFamily": "streamData", "entitySelectorId": "netz", "description": "Zeitgewichtetes Integral der Leistung über den gewählten Zeitraum, in kWh."}
+
+  - rtId: 6b11680a000000000000d424
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Batterie geladen'
+      - id: System.UI/DashboardWidget.Type
+        value: kpi
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 19
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d307'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"valueAttribute": "_queryValue", "queryMode": "aggregation", "queryValueField": "chargepower_integral", "valueMultiplier": 1, "suffix": " kWh", "decimalPlaces": 1, "outputVariableName": "batteryChargeKwh", "queryName": "Pilot Batterie geladen Energie", "queryRtId": "6b11680a000000000000d307", "queryFamily": "streamData", "entitySelectorId": "batterie", "description": "Zeitgewichtetes Integral der Leistung über den gewählten Zeitraum, in kWh."}
+
+  - rtId: 6b11680a000000000000d425
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Batterie entladen'
+      - id: System.UI/DashboardWidget.Type
+        value: kpi
+      - id: System.UI/DashboardWidget.Col
+        value: 5
+      - id: System.UI/DashboardWidget.Row
+        value: 19
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d308'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"valueAttribute": "_queryValue", "queryMode": "aggregation", "queryValueField": "dischargepower_integral", "valueMultiplier": 1, "suffix": " kWh", "decimalPlaces": 1, "outputVariableName": "batteryDischargeKwh", "queryName": "Pilot Batterie entladen Energie", "queryRtId": "6b11680a000000000000d308", "queryFamily": "streamData", "entitySelectorId": "batterie", "description": "Zeitgewichtetes Integral der Leistung über den gewählten Zeitraum, in kWh."}
+
+  - rtId: 6b11680a000000000000d426
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Hausverbrauch'
+      - id: System.UI/DashboardWidget.Type
+        value: kpi
+      - id: System.UI/DashboardWidget.Col
+        value: 9
+      - id: System.UI/DashboardWidget.Row
+        value: 19
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: static
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: ''
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"valueAttribute": "", "valueMode": "formula", "formula": "max(0, ($pvEnergyKwh + $gridImportKwh + $batteryDischargeKwh - $gridExportKwh - $batteryChargeKwh))", "suffix": " kWh", "decimalPlaces": 1, "comparisonText": "PV + Bezug + Entladen − Einspeisung − Laden", "description": "Hausverbrauch = PV + Netzbezug + Batterie entladen − Einspeisung − Batterie geladen, über den gewählten Zeitraum."}
+
+  - rtId: 6b11680a000000000000d427
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Autarkie'
+      - id: System.UI/DashboardWidget.Type
+        value: gauge
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 22
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 4
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 6
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: static
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: ''
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"gaugeType": "arc", "valueAttribute": "", "valueMode": "formula", "formula": "if(($pvEnergyKwh + $gridImportKwh + $batteryDischargeKwh - $gridExportKwh - $batteryChargeKwh) > 0, round(max(0, min(100, (1 - $gridImportKwh / ($pvEnergyKwh + $gridImportKwh + $batteryDischargeKwh - $gridExportKwh - $batteryChargeKwh)) * 100))), 1 / 0)", "min": 0, "max": 100, "suffix": " %", "showLabel": true, "description": "Autarkie im gewählten Zeitraum = 1 − Netzbezug / Hausverbrauch, in %. Ohne Verbrauch '–'."}
+
+  - rtId: 6b11680a000000000000d428
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Tagesbilanz (kWh je Tag)'
+      - id: System.UI/DashboardWidget.Type
+        value: barChart
+      - id: System.UI/DashboardWidget.Col
+        value: 5
+      - id: System.UI/DashboardWidget.Row
+        value: 22
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 8
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 6
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d309'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"chartType": "column", "categoryField": "window_start", "series": [{"field": "totalcurrentpower_twavg_integral", "name": "PV-Erzeugung"}], "showLegend": true, "legendPosition": "bottom", "showDataLabels": false, "valueScale": 2.7777777777777776e-07, "dataLabelSuffix": " kWh", "queryName": "Pilot PV-Energie je Tag", "queryRtId": "6b11680a000000000000d309", "queryFamily": "streamData", "entitySelectorId": "pv", "primarySeries": {"visible": false}, "additionalSeries": [{"kind": "query", "key": "pv", "label": "PV-Erzeugung", "valueField": "totalcurrentpower_twavg_integral", "categoryField": "window_start", "color": "#F2C46D", "dataSource": {"type": "persistentQuery", "queryRtId": "6b11680a000000000000d309", "queryName": "Pilot PV-Energie je Tag", "queryFamily": "streamData", "entitySelectorId": "pv"}}, {"kind": "query", "key": "gridImport", "label": "Netzbezug", "valueField": "importpower_twavg_integral", "categoryField": "window_start", "color": "#2563EB", "dataSource": {"type": "persistentQuery", "queryRtId": "6b11680a000000000000d310", "queryName": "Pilot Netz-Energie je Tag", "queryFamily": "streamData", "entitySelectorId": "netz"}}, {"kind": "query", "key": "gridExport", "label": "Einspeisung", "valueField": "exportpower_twavg_integral", "categoryField": "window_start", "color": "#93C5FD", "dataSource": {"type": "persistentQuery", "queryRtId": "6b11680a000000000000d310", "queryName": "Pilot Netz-Energie je Tag", "queryFamily": "streamData", "entitySelectorId": "netz"}}, {"kind": "query", "key": "batteryCharge", "label": "Batterie geladen", "valueField": "chargepower_twavg_integral", "categoryField": "window_start", "color": "#0F766E", "dataSource": {"type": "persistentQuery", "queryRtId": "6b11680a000000000000d311", "queryName": "Pilot Batterie-Energie je Tag", "queryFamily": "streamData", "entitySelectorId": "batterie"}}, {"kind": "query", "key": "batteryDischarge", "label": "Batterie entladen", "valueField": "dischargepower_twavg_integral", "categoryField": "window_start", "color": "#5EEAD4", "dataSource": {"type": "persistentQuery", "queryRtId": "6b11680a000000000000d311", "queryName": "Pilot Batterie-Energie je Tag", "queryFamily": "streamData", "entitySelectorId": "batterie"}}, {"kind": "formula", "key": "consumption", "label": "Hausverbrauch", "color": "#6b7280", "formula": "max(0, $pv + $gridImport + $batteryDischarge - $gridExport - $batteryCharge)"}, {"kind": "formula", "key": "autarky", "label": "Autarkie (%)", "asLine": true, "secondaryAxis": true, "color": "#64ceb9", "formula": "if($consumption > 0, max(0, min(100, (1 - $gridImport / $consumption) * 100)), 1 / 0)"}], "description": "Je abgeschlossenem Tag (Europe/Vienna): PV-Erzeugung, Netzbezug, Einspeisung, Batterie geladen/entladen und Hausverbrauch in kWh (zeitgewichtetes Integral der Leistung), Autarkie in % als Linie. Der laufende Tag erscheint nach Mitternacht."}
+
+  - rtId: 6b11680a000000000000d429
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Höchste 15-min-Bezugsspitze je Tag (kW)'
+      - id: System.UI/DashboardWidget.Type
+        value: barChart
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 28
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 6
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 6
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d312'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"chartType": "column", "categoryField": "window_start", "series": [{"field": "importavg15m_max", "name": "Spitze je Tag", "color": "#2563EB"}], "showLegend": false, "showDataLabels": true, "dataLabelSuffix": " kW", "queryName": "Pilot Bezugsspitze je Tag", "queryRtId": "6b11680a000000000000d312", "queryFamily": "streamData", "entitySelectorId": "netz", "description": "Höchster 15-Minuten-Mittelwert des Netzbezugs je abgeschlossenem Tag. Die Uhrzeit zeigt die Tabelle der höchsten 15-min-Spitzen."}
+
+  - rtId: 6b11680a000000000000d430
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Höchste 15-min-Bezugsspitze je Monat (kW)'
+      - id: System.UI/DashboardWidget.Type
+        value: barChart
+      - id: System.UI/DashboardWidget.Col
+        value: 7
+      - id: System.UI/DashboardWidget.Row
+        value: 28
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 6
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 6
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d313'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"chartType": "column", "categoryField": "window_start", "series": [{"field": "importavg15m_max", "name": "Spitze je Monat", "color": "#1E40AF"}], "showLegend": false, "showDataLabels": true, "dataLabelSuffix": " kW", "queryName": "Pilot Bezugsspitze je Monat", "queryRtId": "6b11680a000000000000d313", "queryFamily": "streamData", "entitySelectorId": "netz", "ignoreTimeFilter": true, "description": "Höchster 15-Minuten-Mittelwert des Netzbezugs je abgeschlossenem Kalendermonat (alle Monate, ohne Zeitfilter). Den laufenden Monat zeigt die Tabelle der höchsten 15-min-Spitzen mit Zeitfilter Monat."}
+
+  - rtId: 6b11680a000000000000d431
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Höchste 15-min-Bezugsspitzen im Zeitraum'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 34
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 12
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 5
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d314'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "window_start", "title": "Von"}, {"field": "window_end", "title": "Bis"}, {"field": "ImportAvg15m", "title": "Netzbezug Ø 15 min (kW)", "dataType": "numeric", "format": "1.2-2"}], "pageSize": 5, "sortable": false, "queryName": "Pilot 15-min-Bezugsspitzen", "queryRtId": "6b11680a000000000000d314", "queryFamily": "streamData", "entitySelectorId": "netz", "description": "Die fünf höchsten 15-Minuten-Mittelwerte des Netzbezugs im gewählten Zeitraum mit Uhrzeit: Zeitfilter Tag = Tagesspitze, Monat = Monatsspitze."}
+
+  # Queries of the criterion-4/5 widgets
+  - rtId: 6b11680a000000000000d304
+    ckTypeId: System/AggregationSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot PV-Erzeugung Energie'
+      - id: System/Description
+        value: 'Integral of TotalCurrentPower (kW) over the board window = PV energy in kWh (totalcurrentpower_integral). Scoped by the follower pv.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/PhotovoltaicSystem
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b005'
+      - id: System/AggregationQueryColumns
+        value:
+          - ckRecordId: System/AggregationQueryColumn
+            attributes:
+              - id: System/AttributePath
+                value: TotalCurrentPower
+              - id: System/AggregationType
+                value: 7
+
+  - rtId: 6b11680a000000000000d305
+    ckTypeId: System/AggregationSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Netzbezug Energie'
+      - id: System/Description
+        value: 'Integral of the computed column ImportPower (kW) over the board window = grid import in kWh (importpower_integral). Scoped by the follower netz.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b002'
+      - id: System/AggregationQueryColumns
+        value:
+          - ckRecordId: System/AggregationQueryColumn
+            attributes:
+              - id: System/AttributePath
+                value: ImportPower
+              - id: System/AggregationType
+                value: 7
+
+  - rtId: 6b11680a000000000000d306
+    ckTypeId: System/AggregationSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Einspeisung Energie'
+      - id: System/Description
+        value: 'Integral of the computed column ExportPower (kW) over the board window = grid export in kWh (exportpower_integral). Scoped by the follower netz.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b002'
+      - id: System/AggregationQueryColumns
+        value:
+          - ckRecordId: System/AggregationQueryColumn
+            attributes:
+              - id: System/AttributePath
+                value: ExportPower
+              - id: System/AggregationType
+                value: 7
+
+  - rtId: 6b11680a000000000000d307
+    ckTypeId: System/AggregationSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Batterie geladen Energie'
+      - id: System/Description
+        value: 'Integral of the computed column ChargePower (kW) over the board window = battery charge in kWh (chargepower_integral). Scoped by the follower batterie.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/BatteryStorage
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b004'
+      - id: System/AggregationQueryColumns
+        value:
+          - ckRecordId: System/AggregationQueryColumn
+            attributes:
+              - id: System/AttributePath
+                value: ChargePower
+              - id: System/AggregationType
+                value: 7
+
+  - rtId: 6b11680a000000000000d308
+    ckTypeId: System/AggregationSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Batterie entladen Energie'
+      - id: System/Description
+        value: 'Integral of the computed column DischargePower (kW) over the board window = battery discharge in kWh (dischargepower_integral). Scoped by the follower batterie.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/BatteryStorage
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b004'
+      - id: System/AggregationQueryColumns
+        value:
+          - ckRecordId: System/AggregationQueryColumn
+            attributes:
+              - id: System/AttributePath
+                value: DischargePower
+              - id: System/AggregationType
+                value: 7
+
+  - rtId: 6b11680a000000000000d309
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot PV-Energie je Tag'
+      - id: System/Description
+        value: 'Daily PV energy rows of rollup b110 (integral in kW x ms; the board scales to kWh), one row per local day.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/PhotovoltaicSystem
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b110'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - window_start
+          - totalcurrentpower_twavg_integral
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: window_start
+              - id: System/SortOrder
+                value: 1
+
+  - rtId: 6b11680a000000000000d310
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Netz-Energie je Tag'
+      - id: System/Description
+        value: 'Daily grid import/export energy rows of rollup b111 (integrals in kW x ms), one row per local day.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b111'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - window_start
+          - importpower_twavg_integral
+          - exportpower_twavg_integral
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: window_start
+              - id: System/SortOrder
+                value: 1
+
+  - rtId: 6b11680a000000000000d311
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Batterie-Energie je Tag'
+      - id: System/Description
+        value: 'Daily battery charge/discharge energy rows of rollup b112 (integrals in kW x ms), one row per local day.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/BatteryStorage
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b112'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - window_start
+          - chargepower_twavg_integral
+          - dischargepower_twavg_integral
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: window_start
+              - id: System/SortOrder
+                value: 1
+
+  - rtId: 6b11680a000000000000d312
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Bezugsspitze je Tag'
+      - id: System/Description
+        value: 'Highest 15-minute average grid import (kW) per local day, rollup b107.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b107'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - window_start
+          - importavg15m_max
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: window_start
+              - id: System/SortOrder
+                value: 1
+
+  - rtId: 6b11680a000000000000d313
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot Bezugsspitze je Monat'
+      - id: System/Description
+        value: 'Highest 15-minute average grid import (kW) per local calendar month, rollup b108.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b108'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - window_start
+          - importavg15m_max
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: window_start
+              - id: System/SortOrder
+                value: 1
+
+  - rtId: 6b11680a000000000000d314
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Pilot 15-min-Bezugsspitzen'
+      - id: System/Description
+        value: '15-minute average grid import (ImportAvg15m, kW) of rollup b106, highest first; with the board window it lists the peaks of that window with their time.'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b106'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - window_start
+          - window_end
+          - ImportAvg15m
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: ImportAvg15m
+              - id: System/SortOrder
+                value: 2
+
+  - rtId: 6b11680a000000000000d315
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Letzter Wert Netz'
+      - id: System/Description
+        value: 'Newest row of the grid archive b002 (time of the last meter value).'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b002'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - ActivePower
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: timestamp
+              - id: System/SortOrder
+                value: 2
+      - id: System/StreamDataQuery.Limit
+        value: 1
+
+  - rtId: 6b11680a000000000000d316
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Letzter Wert Wechselrichter'
+      - id: System/Description
+        value: 'Newest row of the inverter archive b001 (time of the last inverter value).'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/Inverter
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b001'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - AcPower
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: timestamp
+              - id: System/SortOrder
+                value: 2
+      - id: System/StreamDataQuery.Limit
+        value: 1
+
+  - rtId: 6b11680a000000000000d317
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Letzter Wert Batterie'
+      - id: System/Description
+        value: 'Newest row of the battery archive b004 (time of the last battery value).'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/BatteryStorage
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b004'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - StateOfCharge
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: timestamp
+              - id: System/SortOrder
+                value: 2
+      - id: System/StreamDataQuery.Limit
+        value: 1
+

@@ -7,17 +7,22 @@ description: |
   Installs:
   - the SiteEnergy construction kit model with Basic and Basic.Energy
   - 5 RawArchives (Inverter, GridConnection with computed ImportPower/ExportPower, Site house
-    load, BatteryStorage with computed ChargePower/DischargePower, PhotovoltaicSystem) and
-    4 RollupArchives (5-minute AVG/MIN/MAX) for the resolution-aware line charts
+    load, BatteryStorage with computed ChargePower/DischargePower, PhotovoltaicSystem),
+    4 RollupArchives (5-minute AVG/MIN/MAX) for the resolution-aware line charts and
+    6 RollupArchives for criterion 4: 15-minute time-weighted grid import with the computed
+    15-minute average, its daily and monthly maximum (peaks), and daily time-weighted energy
+    rollups of PV, grid import/export and battery charge/discharge (Europe/Vienna days)
   - the process diagram "Energiefluss live" (copy of the EnergyIQ.Base diagram) and the
-    MeshBoard "Energie Pilotstandort" with its queries
+    MeshBoard "Energie Pilotstandort" with its queries: live energy flow, calculation notes,
+    time of the last value, kWh tiles, self-sufficiency, daily balance, peaks, line charts
 
   NOT included - tenant data, imported per tenant: the site and its devices
   (data/site-pilot/rt-site-pilot.yaml), the edge deployment site, the Modbus adapter and the
   pipelines (data/site-pilot/rt-site-pilot-dataflow.yaml, which needs the inverter's address).
 
   PREREQUISITES: communication and stream data enabled on the tenant.
-  Post-install: activate every archive once (RawArchives first, then RollupArchives):
+  Post-install: activate every archive once (RawArchives first, then RollupArchives; the
+  peak rollups b107/b108 after the 15-minute rollup b106 they are chained on):
       octo-cli -c ActivateArchive -id <rtId>
   The rtIds are listed in seed-data/archives/rt-archives-siteenergy.yaml. Runbook: docs/site-pilot.md.
 

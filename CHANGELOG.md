@@ -17,6 +17,17 @@
   `$.timestamp`; each entity is stamped with the read time of its device. The prod-1 runbook names the operator hub allow
   list, the Vault edge credentials, Semaphore templates 92/93, `DeployDeploymentSite` of the Default Cloud site and the
   central Mesh Adapter (chart version that renders the MCP allow list, Online before `DeployDataFlow`).
+  Board criteria 4/5: the MeshBoard "Energie Pilotstandort" gets calculation notes (house load = PV + grid import +
+  battery discharge − grid export − battery charge, integration method), the time of the last value per device, kWh
+  tiles, house load and a self-sufficiency gauge for the chosen range (board time filter, default 7 days, "Tag" =
+  today), a daily balance bar chart with per-day self-sufficiency, the highest 15-minute average grid import per day
+  and per month, and the five highest 15-minute peaks of the range with their time. Energies are time-weighted
+  integrals of the stored power values (no device counters, AB#11749). Six new rollups: 15-minute time-weighted grid
+  import with the computed `ImportAvg15m` (`…b106`), its daily/monthly maximum (`…b107`, `…b108`) and daily energy
+  rollups of PV, grid and battery (`…b110`-`…b112`, Europe/Vienna days). Not possible in MeshBoard and listed in the
+  docs: widget-level time window, storable current day/month filter, stale marking, time of a rollup maximum. The
+  runbook names the reduced Replace re-import of the pipelines `…c04`/`…c05`, the tenant-line check of every
+  `ImportRt` (bots service, `Default Tenant:`) and the update of an imported board (step 5b).
 
 - AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
   "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,

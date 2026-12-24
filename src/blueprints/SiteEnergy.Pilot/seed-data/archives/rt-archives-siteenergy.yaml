@@ -529,3 +529,341 @@ entities:
                 value: TotalCurrentPower
               - id: System.StreamData/CkRollupAggregation.Function
                 value: 2
+
+  # ============================================================
+  # Energy balance and peaks (AB#11680 criterion 4)
+  #
+  # Energies are integrated from the stored power values (10 s cadence), never from device
+  # counters (those come with AB#11749). TimeWeightedAvg (CkRollupFunction 5, AB#4336) stores per
+  # bucket the integral of the power over time (<column>_twavg_integral, kW x ms, last observation
+  # carried forward between rows) and the covered duration (<column>_twavg_duration, ms). The
+  # board divides the integral by 3 600 000 (valueScale) to get kWh. CalendarDay buckets in
+  # Europe/Vienna are local days of 23, 24 or 25 hours; a bucket is closed after local midnight
+  # plus WatermarkLagMs, so "today" is not in the daily rollups (the board's kWh tiles integrate the
+  # board window from the raw archives instead).
+  #
+  # Peaks: the 15-minute rollup b106 stores the time-weighted integral of ImportPower per quarter
+  # hour; its rollup-internal computed column ImportAvg15m (kW) is the 15-minute average grid
+  # import. b107 (local day) and b108 (local month) take the Max of ImportAvg15m. The rollup
+  # functions have no "time of the maximum" (arg max): the time of a peak is read from b106 itself
+  # (board table "Höchste 15-min-Bezugsspitzen im Zeitraum", rows sorted by ImportAvg15m).
+  #
+  # Activation order: b106 after b002, then b107 and b108 (chained on b106); b110-b112 after their
+  # raw archives. Backfill of history before activation: octo-cli -c BackfillRollup -id <rtId>.
+  # ============================================================
+
+  # 15-minute time-weighted grid import (FixedSize 900 000 ms, quarter hours on the UTC grid,
+  # which is the local quarter-hour grid in every whole-hour time zone).
+  - rtId: 6b11680a000000000000b106
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyGridImportRollup15m
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: importpower_twavg_integral
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: importpower_twavg_duration
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ''
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Name
+                value: ImportAvg15m
+              - id: System.StreamData/CkArchiveColumn.Formula
+                value: 'if(importpower_twavg_duration > 0, importpower_twavg_integral / importpower_twavg_duration, 0)'
+              - id: System.StreamData/CkArchiveColumn.ResultType
+                value: 3
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b002'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 900000
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 120000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ImportPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 5
+
+  # Highest 15-minute average grid import per local day (chained on b106).
+  - rtId: 6b11680a000000000000b107
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyGridImportPeakRollup1d
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: importavg15m_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b106'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 86400000
+      - id: System.StreamData/RollupArchive.BucketAlignment
+        value: 1
+      - id: System.StreamData/RollupArchive.ReferenceTimeZone
+        value: Europe/Vienna
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 1800000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ImportAvg15m
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2
+
+  # Highest 15-minute average grid import per local calendar month (chained on b106;
+  # BucketSizeMs 2 419 200 000 = 28 days is informational under calendar alignment).
+  - rtId: 6b11680a000000000000b108
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyGridImportPeakRollup1mo
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: importavg15m_max
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b106'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 2419200000
+      - id: System.StreamData/RollupArchive.BucketAlignment
+        value: 3
+      - id: System.StreamData/RollupArchive.ReferenceTimeZone
+        value: Europe/Vienna
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 1800000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ImportAvg15m
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 2
+
+  # PV energy per local day: time-weighted integral of TotalCurrentPower.
+  - rtId: 6b11680a000000000000b110
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyPhotovoltaicSystemEnergyRollup1d
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/PhotovoltaicSystem
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: totalcurrentpower_twavg_integral
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: totalcurrentpower_twavg_duration
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b005'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 86400000
+      - id: System.StreamData/RollupArchive.BucketAlignment
+        value: 1
+      - id: System.StreamData/RollupArchive.ReferenceTimeZone
+        value: Europe/Vienna
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 900000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: TotalCurrentPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 5
+
+  # Grid import and export energy per local day: time-weighted integrals of the computed columns.
+  - rtId: 6b11680a000000000000b111
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyGridConnectionEnergyRollup1d
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: importpower_twavg_integral
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: importpower_twavg_duration
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: exportpower_twavg_integral
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: exportpower_twavg_duration
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b002'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 86400000
+      - id: System.StreamData/RollupArchive.BucketAlignment
+        value: 1
+      - id: System.StreamData/RollupArchive.ReferenceTimeZone
+        value: Europe/Vienna
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 900000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ImportPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 5
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ExportPower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 5
+
+  # Battery charge and discharge energy per local day: time-weighted integrals of the computed columns.
+  - rtId: 6b11680a000000000000b112
+    ckTypeId: System.StreamData/RollupArchive
+    rtWellKnownName: SiteEnergyBatteryStorageEnergyRollup1d
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/BatteryStorage
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: chargepower_twavg_integral
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: chargepower_twavg_duration
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: dischargepower_twavg_integral
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: dischargepower_twavg_duration
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+      - id: System.StreamData/RollupArchive.SourceArchiveRtId
+        value: '6b11680a000000000000b004'
+      - id: System.StreamData/RollupArchive.BucketSizeMs
+        value: 86400000
+      - id: System.StreamData/RollupArchive.BucketAlignment
+        value: 1
+      - id: System.StreamData/RollupArchive.ReferenceTimeZone
+        value: Europe/Vienna
+      - id: System.StreamData/RollupArchive.WatermarkLagMs
+        value: 900000
+      - id: System.StreamData/RollupArchive.Aggregations
+        value:
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: ChargePower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 5
+          - ckRecordId: System.StreamData/CkRollupAggregation
+            attributes:
+              - id: System.StreamData/CkRollupAggregation.SourcePath
+                value: DischargePower
+              - id: System.StreamData/CkRollupAggregation.Function
+                value: 5
