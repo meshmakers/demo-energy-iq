@@ -194,7 +194,7 @@ formula KPIs and gauges over the board variables they publish). The board time f
 
 | Widget (rtId) | What | Source |
 |---|---|---|
-| Energiefluss live (`…d401`) | live power of grid, PV, battery | runtime queries `…d201`-`…d203` |
+| Energiefluss live (`…d401`) | live power of grid, PV, battery and the house load (`Site.HouseLoad`) on diagram `…d101`: no wallbox or appliance nodes, grey base lines always visible, coloured flow arrows above 0.05 kW | runtime queries `…d201`-`…d204` |
 | Berechnung (`…d411`) | markdown: house-load formula, integration method, windows, limits | static |
 | Letzter Wert Netz / Wechselrichter / Batterie (`…d412`-`…d414`) | time and value of the newest archive row per device, no time filter | `…d315`-`…d317` on `…b002`, `…b001`, `…b004` |
 | PV-Erzeugung, Netzbezug, Einspeisung, Batterie geladen, Batterie entladen (`…d421`-`…d425`) | kWh in the chosen range | Integral queries `…d304`-`…d308` on the raw archives |
@@ -364,6 +364,9 @@ context is shared state across sessions and can switch under you; stop if either
      `…d101`, queries `…d201`-`…d203` and `…d301`-`…d303` and widgets `…d401`-`…d404` are overwritten (rows of
      `…d402`-`…d404`, description and time filter of `…d001` change); new queries `…d304`-`…d317` and widgets
      `…d411`-`…d414`, `…d421`-`…d431` are added. Nothing else: no site, device, pipeline or raw archive entity.
+     The energy-flow fix after 17cd80f adds the query `…d204` (house load of the Site) and overwrites the process
+     diagram `…d101` (wallbox and appliance nodes removed, house load, base lines) and the widget `…d401` (binding
+     `haus`); a tenant that already holds the board of 17cd80f needs only sub-step 2.
      1. The 6 new rollups, InsertOnly, from a **reduced file** (header + entities `…b106`, `…b107`, `…b108`,
         `…b110`, `…b111`, `…b112` of `rt-archives-siteenergy.yaml`; never the whole archives file, its first 9
         archives exist and are active), then activate and backfill in order:
@@ -377,8 +380,9 @@ context is shared state across sessions and can switch under you; stop if either
         ```bash
         octo-cli -c ImportRt -f src/blueprints/SiteEnergy.Pilot/seed-data/ui/rt-meshboard-siteenergy.yaml -r -w
         ```
-     Rollback: Replace with the board file of the previous head (`git show 551a804:<path>`; the 15 new board
-     entities stay and can be deleted by rtId), `DisableArchive` of the 6 new rollups.
+     Rollback: Replace with the board file of the previous head (`git show 551a804:<path>`; the 30 new board
+     entities stay and can be deleted by rtId), `DisableArchive` of the 6 new rollups. Rollback of only the
+     energy-flow fix: Replace with `git show 17cd80f:<path>` (`…d204` stays, unused).
 6. **Verify**: Ariadne checks the criteria and records the evidence on AB#11680.
 7. **Rollback** (each with its own go): `UndeployWorkload -id 670000000000000000000002` and
    `-id 6b11680a0000000000000c02`, `UndeployDeploymentSite -id 670000000000000000000001`, Semaphore

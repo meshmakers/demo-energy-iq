@@ -12,7 +12,8 @@ description: |
     6 RollupArchives for criterion 4: 15-minute time-weighted grid import with the computed
     15-minute average, its daily and monthly maximum (peaks), and daily time-weighted energy
     rollups of PV, grid import/export and battery charge/discharge (Europe/Vienna days)
-  - the process diagram "Energiefluss live" (copy of the EnergyIQ.Base diagram) and the
+  - the process diagram "Energiefluss live" (grid, PV, battery and house load; derived from the
+    EnergyIQ.Base diagram, without wallbox and appliance nodes) and the
     MeshBoard "Energie Pilotstandort" with its queries: live energy flow, calculation notes,
     time of the last value, kWh tiles, self-sufficiency, daily balance, peaks, line charts
 

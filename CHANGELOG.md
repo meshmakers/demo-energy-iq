@@ -28,6 +28,12 @@
   docs: widget-level time window, storable current day/month filter, stale marking, time of a rollup maximum. The
   runbook names the reduced Replace re-import of the pipelines `…c04`/`…c05`, the tenant-line check of every
   `ImportRt` (bots service, `Default Tenant:`) and the update of an imported board (step 5b).
+  Energy-flow diagram of the pilot (`…d101`, no longer a copy of the EnergyIQ.Base diagram): the house shows the house
+  load (`Site.HouseLoad`, new runtime query `…d204`, binding `haus` in widget `…d401`), the wallbox and appliance
+  nodes are gone (the pilot site has neither; they showed "0,0 kW" from their default value), and every remaining
+  connection (grid, PV, battery to the house) has a grey base line that is always visible, with the coloured flow
+  arrow on it above 0.05 kW. Re-import: step 5b, sub-step 2. Missing arrow heads are a MeshBoard library bug
+  (`markerEnd`), fixed separately.
 
 - AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
   "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,
