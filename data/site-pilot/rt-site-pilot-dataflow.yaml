@@ -10,6 +10,8 @@ dependencies:
 #     FromPolling@1 every 10 s -> ReadModbusRegister@2 with the shipped profiles solaredge-inverter,
 #     solaredge-meter and solaredge-battery (function code 3 only, no write node)
 #     -> BufferData@1 1 min -> ToPipelineDataEvent@1 -> Mesh Pipeline
+#     Each device writes its own paths: $.inverter, $.meter, $.battery, each with its read time at
+#     <device>.timestamp (ReadModbusRegister@2 refuses two devices writing the same path).
 #   Mesh Pipeline (Mesh Adapter 670000000000000000000002)
 #     per reading: W -> kW, grid sign, PV and house load (ExecuteCSharp@1), CreateUpdateInfo
 #     -> SaveStreamDataInArchive@1 (Inverter, GridConnection, Site, PhotovoltaicSystem, BatteryStorage)
@@ -113,6 +115,9 @@ entities:
             # One TCP connection per host and port: inverter, meter and battery share it
             # (SolarEdge accepts one Modbus TCP client). Port 502 as set on site; the profiles
             # default to 1502. Unit id 1 comes from the profiles.
+            # Every device writes its own paths: ReadModbusRegister@2 refuses the whole node when two
+            # devices write the same path (points or timeStampPath). Each device therefore has its
+            # own targetPath and its own read time at <targetPath>.timestamp.
             - type: ReadModbusRegister@2
               continueOnDeviceError: true
               deviceStatusPath: $.modbusDeviceStatus
@@ -123,14 +128,14 @@ entities:
                   profile: solaredge-inverter
                   profilePoints: [I_AC_Power, I_DC_Power, I_Status]
                   targetPath: $.inverter
-                  timeStampPath: $.timestamp
+                  timeStampPath: $.inverter.timestamp
                 - name: meter
                   host: MODBUS_HOST
                   port: 502
                   profile: solaredge-meter
                   profilePoints: [M_SunSpec_DID, M_AC_Power]
                   targetPath: $.meter
-                  timeStampPath: $.timestamp
+                  timeStampPath: $.meter.timestamp
                 # UNVERIFIED register layout (AB#11686); its values are flagged in docs/site-pilot.md.
                 - name: battery
                   host: MODBUS_HOST
@@ -138,7 +143,7 @@ entities:
                   profile: solaredge-battery
                   profilePoints: [B_Power, B_StateOfEnergy, B_Status]
                   targetPath: $.battery
-                  timeStampPath: $.timestamp
+                  timeStampPath: $.battery.timestamp
             - type: BufferData@1
               bufferTime: 00:01:00
               transformations:
@@ -279,6 +284,10 @@ entities:
                     - name: sign
                       value: -1
                       dataType: DOUBLE
+                # Archive timestamps: each entity takes the read time of the device it comes from
+                # (inverter -> Inverter and PV, battery -> BatteryStorage, meter -> GridConnection and
+                # the site house load). A device that failed this poll (continueOnDeviceError) has no
+                # timestamp; CreateUpdateInfo@1 then falls back to the time of the Mesh Pipeline run.
                 - type: CreateUpdateInfo@1
                   description: inverter
                   targetPath: $._updateItems
@@ -287,7 +296,7 @@ entities:
                   updateKind: UPDATE
                   rtId: 6b11680a0000000000000a03
                   ckTypeId: SiteEnergy/Inverter
-                  timestampPath: $.key.timestamp
+                  timestampPath: $.key.inverter.timestamp
                   attributeUpdates:
                     - attributeName: AcPower
                       attributeValueType: Double
@@ -308,7 +317,7 @@ entities:
                   updateKind: UPDATE
                   rtId: 6b11680a0000000000000a02
                   ckTypeId: SiteEnergy/PhotovoltaicSystem
-                  timestampPath: $.key.timestamp
+                  timestampPath: $.key.inverter.timestamp
                   attributeUpdates:
                     - attributeName: TotalCurrentPower
                       attributeValueType: Double
@@ -321,7 +330,7 @@ entities:
                   updateKind: UPDATE
                   rtId: 6b11680a0000000000000a04
                   ckTypeId: SiteEnergy/BatteryStorage
-                  timestampPath: $.key.timestamp
+                  timestampPath: $.key.battery.timestamp
                   attributeUpdates:
                     - attributeName: StateOfCharge
                       attributeValueType: Double
@@ -340,7 +349,7 @@ entities:
                   updateKind: UPDATE
                   rtId: 6b11680a0000000000000a05
                   ckTypeId: SiteEnergy/GridConnection
-                  timestampPath: $.key.timestamp
+                  timestampPath: $.key.meter.timestamp
                   attributeUpdates:
                     - attributeName: ActivePower
                       attributeValueType: Double
@@ -353,7 +362,7 @@ entities:
                   updateKind: UPDATE
                   rtId: 6b11680a0000000000000a01
                   ckTypeId: SiteEnergy/Site
-                  timestampPath: $.key.timestamp
+                  timestampPath: $.key.meter.timestamp
                   attributeUpdates:
                     - attributeName: HouseLoad
                       attributeValueType: Double

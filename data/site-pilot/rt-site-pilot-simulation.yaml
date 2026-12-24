@@ -6,7 +6,8 @@ dependencies:
 #
 # Replaces the edge half of rt-site-pilot-dataflow.yaml with a recorded reading: the pipeline runs on
 # the Mesh Adapter and sends the Mesh Pipeline the document the edge pipeline sends ($.data = array of
-# readings, each with $.timestamp and the ReadModbusRegister@2 output $.inverter, $.meter, $.battery
+# readings, each with the ReadModbusRegister@2 output $.inverter, $.meter, $.battery and their read
+# times $.inverter.timestamp, $.meter.timestamp, $.battery.timestamp
 # in scaled watts - the plug applies the SunSpec scale factors before the values leave the edge).
 # Two limits of the Mesh Adapter shape it (found in the lane run of 2026-12-22):
 # - FromPolling@1 `input` cannot be set in a YAML definition (the adapter cannot deserialize its
@@ -58,7 +59,13 @@ entities:
               transformations:
                 - type: DateTime@1
                   operation: NOW
-                  targetPath: $.sample.timestamp
+                  targetPath: $.sample.inverter.timestamp
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.meter.timestamp
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.battery.timestamp
                 - type: SetPrimitiveValue@1
                   targetPath: $.sample.inverter.I_AC_Power
                   value: 1448.9

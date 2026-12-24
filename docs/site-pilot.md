@@ -37,6 +37,15 @@ it. What the node does for this site (octo-plug-modbus `ReadModbusRegisterV2Node
   as its scale-factor register (`scaleFactorRegister` in the profile) and written as `value * 10^SF`. The
   Mesh Pipeline receives watts. 0x8000 ("not implemented") for a value or a scale factor and a NaN float
   become `null`; every derived value is `null` when one of its inputs is `null`.
+- **Own paths per device**: inverter, meter and battery write to `$.inverter`, `$.meter` and `$.battery`,
+  each with its own read time at `<targetPath>.timestamp` (`$.inverter.timestamp`, ...). The node
+  validates the whole configuration before it contacts a device and refuses it when two devices write
+  the same path, points or `timeStampPath` (`ModbusConfigurationResolver.ResolveDevices`: "target path
+  '...' is also written by ...; set a different 'targetPath' per device"). A shared `$.timestamp` failed
+  the edge pipeline c04 on prod-1 on 2026-12-24. The Mesh Pipeline stamps each entity with the read time
+  of its device: Inverter and PhotovoltaicSystem with the inverter's, BatteryStorage with the battery's,
+  GridConnection and the site house load with the meter's. A device that failed the poll writes no
+  timestamp; `CreateUpdateInfo@1` then uses the time of the Mesh Pipeline run.
 - `continueOnDeviceError: true`: a device that cannot be read (for example a battery block the inverter
   does not serve) is reported in `$.modbusDeviceStatus` and does not stop the others.
 - Only function codes 3/4 are used; the pipeline has no write node (criterion 6).
@@ -222,15 +231,41 @@ named in the go (proposal `site-pilot-01`). Every step names what it writes.
    octo-cli -c ImportRt -f <scratch>/dataflow.yaml -w      # never commit the rendered file
    octo-cli -c GetDeploymentSites                          # DeploymentSite 6b11680a0000000000000c01
    ```
-   Then provision edge-0004's tenant credentials and start the communication operator in edge mode
-   (documented edge path: Vault + Semaphore edge playbook).
+   Then the edge operator, in this order (found on prod-1, 2026-12-23/24):
+   1. **Operator hub allow list.** prod-1 runs the operator hub in `Enforce` with an allow list
+      (`operatorHubIdentity.edgeOperators` in `clusters/prod-1/values-octo-mesh.yaml` of
+      octo-mesh-deployment). Add `<tenant>` / `6b11680a0000000000000c01` by PR, merge it, then run the CD of
+      the prod-1 core services (environment approvals). A site missing from the list stays offline.
+   2. **Edge operator credentials in Vault** at `edge/devices/<device>/connections/prod-1`: the client pair
+      of the shared client `octo-communication-operator-edge` (it exists in prod-1 identity), copied from
+      an existing edge device by a human; no playbook writes it, no secret on a command line or in a work item.
+   3. **Semaphore template 92** ("Edge: 1 Install Operator", `target_cluster=prod-1`, `mode=deploy`):
+      verifies the pair against prod-1 identity and installs the operator on the device.
+   4. **Semaphore template 93** ("Edge: 2 Deploy Deployment Site", `tenant_id=<tenant>`,
+      `deployment_site_rt_id=6b11680a0000000000000c01`): the DeploymentSite CR reaches `Registered`.
 4. **Adapter and pipelines** (writes: helm release of chart **octo-modbus-plug 3.5.118** on edge-0004 -
    the Adapter entity c02 pins `ChartVersion` 3.5.118, the first release with ReadModbusRegister@2 and the
    SolarEdge profiles; pipeline registrations). Before it: the on-site checks above, at least items 1-3.
+   The Data Flow also deploys the Mesh Pipeline c05 to the tenant's **central Mesh Adapter**
+   (`670000000000000000000002`, created by the Communication blueprint on the Default Cloud site
+   `670000000000000000000001`). On a new prod-1 tenant both are `Undeployed`, so before `DeployDataFlow`:
+   - **Deploy the Default Cloud site first**: `DeployDeploymentSite -id 670000000000000000000001`. The
+     central operator creates the site's CR only on that controller message (a restart does not help);
+     until then `DeployWorkload` of the central adapter stays `Pending` (controller log: "No operator
+     currently owns deployment site ...").
+   - **Check the chart version of the central Mesh Adapter**: prod-1 enforces the MCP server allow list, so
+     the chart must render `OCTO_ADAPTER__MCPSERVERALLOWLIST` from `mcpServerAllowList`. 3.5.121 does,
+     3.5.112 (pinned by the Communication blueprint of OctoMesh 3.5.112) does not and the deploy is refused
+     ("MCP server allow-list refused the deploy of 'Mesh Adapter'"); 3.5.122 does not exist. Raise
+     `ChartVersion` of `670000000000000000000002` to a version that renders it before `DeployWorkload`.
+   - **The central Mesh Adapter must be Online** before `DeployDataFlow`; without its connection the deploy is
+     refused with `DATA_FLOW_DEPLOY_FAILED`.
    ```bash
-   octo-cli -c DeployWorkload -id 6b11680a0000000000000c02
-   # wait until Refinery Studio (Communication, adapters) shows c02 connected
-   octo-cli -c DeployDataFlow -id 6b11680a0000000000000c03      # refused while c02 has no connection
+   octo-cli -c DeployDeploymentSite -id 670000000000000000000001   # Default Cloud site of <tenant>
+   octo-cli -c GetAdapters                                         # 670...02: ChartVersion renders the MCP allow list
+   octo-cli -c DeployWorkload -id 670000000000000000000002         # central Mesh Adapter; wait for Online
+   octo-cli -c DeployWorkload -id 6b11680a0000000000000c02         # edge Modbus adapter; wait for Online
+   octo-cli -c DeployDataFlow -id 6b11680a0000000000000c03         # refused while c02 or 670...02 has no connection
    octo-cli -c GetLatestPipelineExecution -id 6b11680a0000000000000c04   # edge, every 10 s
    octo-cli -c GetLatestPipelineExecution -id 6b11680a0000000000000c05   # mesh, every minute
    ```
@@ -244,9 +279,10 @@ named in the go (proposal `site-pilot-01`). Every step names what it writes.
    octo-cli -c ImportRt -f src/blueprints/SiteEnergy.Pilot/seed-data/ui/rt-meshboard-siteenergy.yaml -w
    ```
 6. **Verify**: Ariadne checks the criteria and records the evidence on AB#11680.
-7. **Rollback** (each with its own go): `UndeployWorkload -id 6b11680a0000000000000c02`, stop the
-   operator on edge-0004, remove the edge registration, then `Delete -tid <tenant>` (only the tenant of
-   step 1).
+7. **Rollback** (each with its own go): `UndeployWorkload -id 670000000000000000000002` and
+   `-id 6b11680a0000000000000c02`, `UndeployDeploymentSite -id 670000000000000000000001`, Semaphore
+   templates 93 and 92 with `mode=undeploy` (edge registration and operator on edge-0004), then
+   `Delete -tid <tenant>` (only the tenant of step 1).
 
 ## Open
 

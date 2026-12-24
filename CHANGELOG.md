@@ -12,6 +12,11 @@
   `I_DC_Power` + `B_Power` instead of the AC power, battery charge/discharge; PV and battery values depend on the
   unverified battery profile, AB#11686), CI validates and publishes both like EnergyIQ. The local simulation sends a
   reading with the values measured on site. Runbook, register map, sign convention and hybrid note: `docs/site-pilot.md`.
+  Each device writes its own paths (`$.inverter`, `$.meter`, `$.battery`, read time at `<device>.timestamp`):
+  `ReadModbusRegister@2` refuses two devices on one path, which failed the edge pipeline on prod-1 with a shared
+  `$.timestamp`; each entity is stamped with the read time of its device. The prod-1 runbook names the operator hub allow
+  list, the Vault edge credentials, Semaphore templates 92/93, `DeployDeploymentSite` of the Default Cloud site and the
+  central Mesh Adapter (chart version that renders the MCP allow list, Online before `DeployDataFlow`).
 
 - AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
   "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,
