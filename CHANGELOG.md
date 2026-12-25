@@ -10,6 +10,9 @@
   filter in both mesh pipelines turns sentinels (float -3.4e38, NaN, out of range, counter 0) into `null` before
   anything is archived. Board: heat pump tile `…d415` and counter tables `…d416`/`…d417`. Local simulations `…c09`
   (IDM) and `…c0a` (sentinel reading). Docs: `docs/site-pilot.md`, section "Heat pump and energy counters".
+  Verified on the lane stack (entities, archives `…b001`-`…b008`, sentinel reading, operating-mode mapping); Adapter
+  `…c02` pins `octo-modbus-plug` 3.5.124 (release r3.5.124, first with `idm-navigator-2`); prod-1 runbook phase 2
+  (six steps with impact and rollback) in `docs/site-pilot.md`.
 
 - AB#11680: **SiteEnergy pilot (single site, read-only edge Modbus/SunSpec)**. New CK model `SiteEnergy-1.0.0`
   (`src/SiteEnergyCkModel`, a stripped-down model on EnergyIQ type and attribute names, deviations in its README), blueprint

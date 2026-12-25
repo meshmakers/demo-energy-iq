@@ -187,8 +187,10 @@ covered by the octo-plug-modbus tests (`ReadModbusRegisterV2SolarEdgePointTests`
 
 ## Heat pump and energy counters (AB#11749, phase 2)
 
-Status: written on branch `gerald/AB#11749_pilot-heatpump-counters` (stacked on the AB#11680 branch), not yet verified
-on a lane stack and not imported on prod-1.
+Status: on branch `gerald/AB#11749_pilot-heatpump-counters` (stacked on the AB#11680 branch), verified on the lane
+stack on 2026-12-25 (below), not imported on prod-1. The plug part is released: octo-plug-modbus r3.5.124 (image
+`octo-communication-plug-modbus:3.5.124.0`, chart `octo-modbus-plug` 3.5.124) ships the profile `idm-navigator-2`;
+the Adapter entity c02 in `rt-site-pilot-dataflow.yaml` pins 3.5.124.
 
 | Part | What |
 |---|---|
@@ -215,7 +217,91 @@ DomesticHotWater (5), cooling -> ActiveCooling (3), heating -> Heating (2), in t
 **Read-only (criterion 2).** c07 has one `ReadModbusRegister@2` node with the input-register profile; the data flow
 has no Modbus write node. Never write an IDM register, also not for tests.
 
-The phase-2 prod-1 runbook follows below the existing runbook once the lane verification is recorded.
+### Lane verification (2026-12-25)
+
+Lane stack `ab11749-pilot-heatpump`, tenant `hppilot` (user login; the devstack login step failed, AB#11764, so the
+octo-cli contexts were registered by hand and logged in with the lane admin). `InstallBlueprint -b
+SiteEnergy.Pilot-1.1.0` from the lane catalogs installed SiteEnergy 1.1.0 and activated every archive (`…b001`-`…b008`
+`ACTIVATED`); `ImportRt` of the three `data/site-pilot` files; `DeployPipeline` of c05, c08 and the local simulations
+c06, c09 (and c0a in place of c06) on the Mesh Adapter.
+
+| Check | Result |
+|---|---|
+| Entities with c06 + c09 | `Inverter` AcPower 1.4489, DcPower 1.49, EnergyProduced 23456.789; `GridConnection` ActivePower 2.3575, ImportedEnergy 9876.543, ExportedEnergy 12345.678; `BatteryStorage` 62 / 0 / 1.49; `Site.HouseLoad` 3.8064; `HeatPump` OutdoorTemp 2.5, SupplyTemp 35.2, ReturnTemp 30.1, DomesticHotWaterTemp 48, OperatingMode DomesticHotWater, PowerConsumption 1.1 - as expected in `rt-site-pilot-simulation.yaml` |
+| Archives | rows every 10 s in `…b001`, `…b002`, `…b004`, `…b005`, `…b007`, `…b008` and every 30 s in `…b006`, with the entity values |
+| Sentinel reading (c0a) | `…b004` StateOfCharge, ChargingPower, DischargingPower, `…b005` TotalCurrentPower and `…b007` EnergyProduced `null`; no -3.4e38 and no 0 counter in any archive; AC power, grid power, house load and the meter counters unchanged. The entity attributes are set to `null` as well (they do not keep the last value) |
+| Two archives of one CK type | `…b001` and `…b007` (Inverter) and `…b002` and `…b008` (GridConnection) each get one row per run with the same timestamp, each with only its own columns; no ERROR in the Mesh Adapter, asset repository or communication controller log after the pipelines were deployed |
+| IDM operating mode | the plug writes a `u16` point as a JSON number (octo-plug-modbus `ReadModbusRegisterV2IdmPointTests` parses every point of the real node's output as a number); c08 maps an integer and a double alike: 5 -> DomesticHotWater, 9.0 -> Defrost, 1 -> Heating, 0 -> Off, 16 -> `null` |
+
+Not verifiable locally: the read of the real controller through edge-0004 (c07 needs the device; its read-only
+configuration is covered by the plug tests) and the board in a browser.
+
+## prod-1 runbook, phase 2 (AB#11749; each step only after Gerald's go naming the step and prod-1)
+
+Executed by Odysseus with the pre-write impact list (agent-operating-rules §5.9), in this order, on the tenant of
+phase 1 (`site-pilot-01`). Every `ImportRt` follows the tenant-line check of the phase-1 runbook (`Default Tenant:
+site-pilot-01`). Rendered files (hosts filled in) live only in the scratchpad, never in the repository. Host of the
+heat pump: placeholder `IDM_HOST`, filled in on the rendered file like `MODBUS_HOST`.
+
+1. **Plug release** - done: octo-plug-modbus PR #12 (merge 604aea30), release r3.5.124, image
+   `meshmakers/octo-communication-plug-modbus:3.5.124.0` (amd64 + arm64), chart `octo-modbus-plug` 3.5.124.
+   Writes nothing in the tenant.
+2. **Model** - `SiteEnergy-1.1.0` (additive: `HeatPump.OutdoorTemp`). User login.
+   ```bash
+   octo-ckc -c Compile -p src/SiteEnergyCkModel/ConstructionKit -o <out> -lce false
+   octo-cli -c ImportCk -f <out>/ck-siteenergy.yaml -w
+   octo-cli -c LibraryStatus                       # SiteEnergy 1.1.0 installed
+   ```
+   Impact: the CK model SiteEnergy 1.0.0 of the tenant becomes 1.1.0; one new attribute, no attribute removed or
+   changed, no entity touched; the running c04/c05 keep working. Rollback: none needed (additive); the old pipelines do
+   not use the attribute. Do not downgrade the model.
+3. **Archives** - InsertOnly import of a **reduced file** (header + entities `…b006`, `…b007`, `…b008` of
+   `seed-data/archives/rt-archives-siteenergy.yaml`; never the whole file, `…b001`-`…b005` and the rollups exist and
+   are active), then activate:
+   ```bash
+   octo-cli -c ImportRt -f <scratch>/archives-ab11749.yaml -w            # tenant line: site-pilot-01
+   octo-cli -c ActivateArchive -id 6b11680a000000000000b006              # then b007, b008
+   ```
+   Impact: 3 new RawArchive entities and 3 new CrateDB tables of the tenant; nothing existing is changed (InsertOnly
+   refuses an existing rtId). Rollback: `DisableArchive -id …b006` (b007, b008); the data stays.
+4. **Edge adapter** - chart version, then redeploy (helm upgrade on edge-0004). **No Replace of the c02 file**: it
+   would also rewrite the adapter's other attributes.
+   ```bash
+   octo-cli -c GetAdapter -id 6b11680a0000000000000c02          # note ChartVersion (3.5.118) for the rollback
+   octo-cli -c UpdateWorkloadChartVersion -id 6b11680a0000000000000c02 -cv 3.5.124
+   octo-cli -c DeployWorkload -id 6b11680a0000000000000c02       # wait for Online
+   ```
+   Impact: `ChartVersion` of c02 (3.5.118 -> 3.5.124); the helm release of the Modbus adapter on edge-0004 is upgraded
+   and the adapter restarts (the SolarEdge read pauses for the restart). Rollback: `UpdateWorkloadChartVersion -cv
+   3.5.118` and `DeployWorkload` again.
+5. **Pipelines** - a **reduced file** (header and dependencies of the rendered `rt-site-pilot-dataflow.yaml`, entities
+   c04, c05, c07, c08 only; `MODBUS_HOST` and `IDM_HOST` filled in). c04/c05 exist and are replaced, c07/c08 are new;
+   a Replace import inserts the new ones and overwrites the existing ones:
+   ```bash
+   octo-cli -c GetAdapter -id 6b11680a0000000000000c02      # keep c04 (secrets masked) for the rollback
+   octo-cli -c GetAdapter -id 670000000000000000000002      # keep c05 for the rollback
+   octo-cli -c ImportRt -f <scratch>/dataflow-ab11749.yaml -r -w      # tenant line: site-pilot-01
+   octo-cli -c DeployDataFlow -id 6b11680a0000000000000c03
+   octo-cli -c GetLatestPipelineExecution -id 6b11680a0000000000000c07   # edge, IDM, every 30 s
+   octo-cli -c GetLatestPipelineExecution -id 6b11680a0000000000000c08   # mesh, IDM
+   ```
+   Impact: the definitions of c04 (edge: three counter points more) and c05 (mesh: plausibility filter, counters,
+   `…b007`/`…b008`) are overwritten; c07 (edge, IDM, read-only, function code 4 only) and c08 (mesh, IDM -> HeatPump
+   `…a06`, `…b006`) are added; the data flow is redeployed (edge and central Mesh Adapter). The DeploymentSite, the
+   adapters and the data flow entity are not in the file and stay. Rollback: Replace c04/c05 with the definitions of
+   the AB#11680 head (`git show 2309abf:data/site-pilot/rt-site-pilot-dataflow.yaml`, rendered), c07/c08 with
+   `System/Enabled: false`, `DeployDataFlow` again.
+6. **Board** - the board file with **Replace** (it holds only board entities):
+   ```bash
+   octo-cli -c ImportRt -f src/blueprints/SiteEnergy.Pilot/seed-data/ui/rt-meshboard-siteenergy.yaml -r -w
+   ```
+   Impact: dashboard `…d001` is overwritten (selector `waermepumpe`); the heat pump tile `…d415`, counter tables
+   `…d416`/`…d417` and queries `…d318`-`…d320` are added; the other board entities are rewritten with unchanged content.
+   Rollback: Replace with the board file of the AB#11680 head (`git show 2309abf:<path>`); the six new entities stay
+   and can be deleted by rtId.
+
+Then Ariadne checks criteria 3-5 on the tenant (entities, `…b006`-`…b008`, board) and the counters against the
+SolarEdge display. Never import `rt-site-pilot-simulation.yaml` (c06, c09, c0a) on prod-1.
 
 ## Board "Energie Pilotstandort" (criteria 4 and 5)
 

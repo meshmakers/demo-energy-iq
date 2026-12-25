@@ -90,11 +90,12 @@ entities:
         value: ""
       - id: System.Communication/ChartName
         value: octo-modbus-plug
-      # ReadModbusRegister@2 and the SolarEdge profiles ship with octo-modbus-plug 3.5.118 (release r3.5.118).
-      # The IDM pipeline c07 needs the profile idm-navigator-2 (AB#11749): before c07 is deployed, raise
-      # this to the first octo-modbus-plug release that ships it (docs/site-pilot.md, phase-2 runbook).
+      # ReadModbusRegister@2 and the SolarEdge profiles ship since octo-modbus-plug 3.5.118 (release r3.5.118);
+      # the IDM pipeline c07 needs the profile idm-navigator-2, first shipped in 3.5.124 (release r3.5.124,
+      # AB#11749). A tenant that already holds c02 gets the version with UpdateWorkloadChartVersion, not by a
+      # Replace of this file (docs/site-pilot.md, phase-2 runbook step 4).
       - id: System.Communication/ChartVersion
-        value: "3.5.118"
+        value: "3.5.124"
       - id: System.Communication/DeploymentState
         value: 0   # Undeployed
     associations:
