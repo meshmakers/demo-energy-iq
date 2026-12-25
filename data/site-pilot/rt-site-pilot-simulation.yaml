@@ -28,6 +28,22 @@ dependencies:
 #   PhotovoltaicSystem.TotalCurrentPower 0 kW (= max(0, 1490 - 1490) / 1000)
 #   BatteryStorage.ChargingPower 0, DischargingPower 1.49 kW, StateOfCharge 62
 #   Site.HouseLoad 3.8064 kW (= 1.4489 + 2.3575)
+#
+# AB#11749 additions (local verification only, all values INVENTED, none is a site reading):
+#   c06 also sends the energy counters I_AC_Energy_WH 23456789 Wh, M_Imported 9876543 Wh,
+#       M_Exported 12345678 Wh -> Inverter.EnergyProduced 23456.789 kWh (archive b007),
+#       GridConnection.ImportedEnergy 9876.543 / ExportedEnergy 12345.678 kWh (archive b008).
+#   c0a "sentinel reading": the c06 reading with the float sentinel -3.4028235e38 (-FLT_MAX) for
+#       B_Power and B_StateOfEnergy and an inverter counter of 0 (SunSpec acc32 "not accumulated").
+#       Expected: BatteryStorage.StateOfCharge, ChargingPower, DischargingPower,
+#       PhotovoltaicSystem.TotalCurrentPower and Inverter.EnergyProduced null in the archive rows
+#       (b004, b005, b007), no -3.4e38 and no 0 counter anywhere; AC power, grid power, house load and
+#       the meter counters as with c06. Deploy it alone (instead of c06), check, undeploy.
+#   c09 IDM reading -> IDM Mesh Pipeline c08: outdoor 2.5, flow 35.2, return 30.1, hot water top 48.0 C,
+#       operating mode 5 (bit field heating + hot water), electrical power 1.1 kW.
+#       Expected HeatPump (a06, archive b006): OutdoorTemp 2.5, SupplyTemp 35.2, ReturnTemp 30.1,
+#       DomesticHotWaterTemp 48.0, OperatingMode 5 (DomesticHotWater; hot water wins over heating),
+#       PowerConsumption 1.1.
 entities:
   - rtId: 6b11680a0000000000000c06
     ckTypeId: System.Communication/Pipeline
@@ -98,7 +114,168 @@ entities:
                   targetPath: $.sample.battery.B_Status
                   value: 4
                   valueType: Int
+                # AB#11749: energy counters (invented values, Wh as the plug writes them)
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.inverter.I_AC_Energy_WH
+                  value: 23456789.0
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meter.M_Imported
+                  value: 9876543.0
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meter.M_Exported
+                  value: 12345678.0
+                  valueType: Double
             - type: ToPipelineDataEvent@1
               path: $.data
               targetPath: $.data
               targetPipelineRtId: 6b11680a0000000000000c05
+
+  - rtId: 6b11680a0000000000000c0a
+    ckTypeId: System.Communication/Pipeline
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000c03
+        targetCkTypeId: System.Communication/DataFlow
+      - roleId: System.Communication/Executes
+        targetRtId: '670000000000000000000002'
+        targetCkTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: Simulated sentinel reading Pilotstandort (local only, AB#11749)
+      - id: System/Enabled
+        value: true
+      - id: System.Communication/PipelineDefinition
+        value: |-
+          triggers:
+            - type: FromPolling@1
+              interval: 00:00:10
+          transformations:
+            - type: SetArrayOfPrimitiveValues@1
+              targetPath: $.samples
+              values: [0]
+            - type: ForEach@1
+              iterationPath: $.samples
+              targetPath: $.data
+              mergePath: $.sample
+              transformations:
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.inverter.timestamp
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.meter.timestamp
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.battery.timestamp
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.inverter.I_AC_Power
+                  value: 1448.9
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.inverter.I_DC_Power
+                  value: 1490.0
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.inverter.I_Status
+                  value: 4
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meter.M_SunSpec_DID
+                  value: 203
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meter.M_AC_Power
+                  value: -2357.5
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.battery.B_Power
+                  value: -3.4028235E+38
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.battery.B_StateOfEnergy
+                  value: -3.4028235E+38
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.battery.B_Status
+                  value: 4
+                  valueType: Int
+                # AB#11749: energy counters (invented values, Wh as the plug writes them)
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.inverter.I_AC_Energy_WH
+                  value: 0.0
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meter.M_Imported
+                  value: 9876543.0
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.meter.M_Exported
+                  value: 12345678.0
+                  valueType: Double
+            - type: ToPipelineDataEvent@1
+              path: $.data
+              targetPath: $.data
+              targetPipelineRtId: 6b11680a0000000000000c05
+
+  # AB#11749: simulated IDM reading (invented values) -> IDM Mesh Pipeline c08
+  - rtId: 6b11680a0000000000000c09
+    ckTypeId: System.Communication/Pipeline
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000c03
+        targetCkTypeId: System.Communication/DataFlow
+      - roleId: System.Communication/Executes
+        targetRtId: '670000000000000000000002'
+        targetCkTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: Simulated IDM Edge Pipeline Pilotstandort (local only, AB#11749)
+      - id: System/Enabled
+        value: true
+      - id: System.Communication/PipelineDefinition
+        value: |-
+          triggers:
+            - type: FromPolling@1
+              interval: 00:00:30
+          transformations:
+            - type: SetArrayOfPrimitiveValues@1
+              targetPath: $.samples
+              values: [0]
+            - type: ForEach@1
+              iterationPath: $.samples
+              targetPath: $.data
+              mergePath: $.sample
+              transformations:
+                - type: DateTime@1
+                  operation: NOW
+                  targetPath: $.sample.heatpump.timestamp
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.heatpump.outdoorTemperature
+                  value: 2.5
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.heatpump.flowTemperature
+                  value: 35.2
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.heatpump.returnTemperature
+                  value: 30.1
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.heatpump.hotWaterTemperatureTop
+                  value: 48.0
+                  valueType: Double
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.heatpump.heatPumpOperatingMode
+                  value: 5
+                  valueType: Int
+                - type: SetPrimitiveValue@1
+                  targetPath: $.sample.heatpump.electricalPower
+                  value: 1.1
+                  valueType: Double
+            - type: ToPipelineDataEvent@1
+              path: $.data
+              targetPath: $.data
+              targetPipelineRtId: 6b11680a0000000000000c08

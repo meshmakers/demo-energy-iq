@@ -1,5 +1,5 @@
 $schema: https://schemas.meshmakers.cloud/blueprint-meta.schema.json
-blueprintId: SiteEnergy.Pilot-1.0.0
+blueprintId: SiteEnergy.Pilot-1.1.0
 description: |
   Product content of the single-site energy pilot (AB#11680): the stripped-down SiteEnergy
   construction kit model, its stream-data archives and the MeshBoard "Energie Pilotstandort".
@@ -12,10 +12,13 @@ description: |
     6 RollupArchives for criterion 4: 15-minute time-weighted grid import with the computed
     15-minute average, its daily and monthly maximum (peaks), and daily time-weighted energy
     rollups of PV, grid import/export and battery charge/discharge (Europe/Vienna days)
+  - 3 RawArchives of AB#11749: the read-only heat pump (outdoor, flow, return and hot water
+    temperature, operating mode, electrical power) and the energy counters of inverter and grid meter
   - the process diagram "Energiefluss live" (grid, PV, battery and house load; derived from the
     EnergyIQ.Base diagram, without wallbox and appliance nodes) and the
     MeshBoard "Energie Pilotstandort" with its queries: live energy flow, calculation notes,
-    time of the last value, kWh tiles, self-sufficiency, daily balance, peaks, line charts
+    time of the last value, kWh tiles, self-sufficiency, daily balance, peaks, line charts, the heat
+    pump tile and the counter values (AB#11749)
 
   NOT included - tenant data, imported per tenant: the site and its devices
   (data/site-pilot/rt-site-pilot.yaml), the edge deployment site, the Modbus adapter and the
@@ -29,14 +32,14 @@ description: |
 
 # The engine installs each floor as the exact version and does not resolve transitive CK
 # dependencies: Basic and Basic.Energy are listed before SiteEnergy. Floors = the versions
-# SiteEnergy-1.0.0 was compiled against.
+# SiteEnergy-1.1.0 was compiled against; SiteEnergy 1.1.0 brings HeatPump.OutdoorTemp (AB#11749).
 ckModelDependencies:
 - System-[2.0,3.0)
 - System.StreamData-[1.2,2.0)
 - System.UI-[2.3,3.0)
 - Basic-[2.5.0,3.0)
 - Basic.Energy-[1.10.0,2.0)
-- SiteEnergy-[1.0.0,2.0)
+- SiteEnergy-[1.1.0,2.0)
 seedDataPaths:
 - seed-data/archives/rt-archives-siteenergy.yaml
 - seed-data/ui/rt-meshboard-siteenergy.yaml

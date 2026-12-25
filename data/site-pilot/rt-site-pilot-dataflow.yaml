@@ -1,10 +1,11 @@
 $schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
 dependencies:
   - System.Communication-[4.5,5.0)
-  - SiteEnergy-[1.0,2.0)
+  - SiteEnergy-[1.1,2.0)
 
 # DataFlow of the AB#11680 pilot site: read-only Modbus TCP / SunSpec polling of the SolarEdge
 # hybrid inverter (with its meter and battery) on the edge device, archiving in the tenant's Mesh Adapter.
+# AB#11749 adds the energy counters of inverter and meter and the IDM heat pump (pipelines c07/c08).
 #
 #   Edge Pipeline (Modbus adapter, chart octo-modbus-plug 3.5.118, on the edge deployment site)
 #     FromPolling@1 every 10 s -> ReadModbusRegister@2 with the shipped profiles solaredge-inverter,
@@ -14,10 +15,25 @@ dependencies:
 #     <device>.timestamp (ReadModbusRegister@2 refuses two devices writing the same path).
 #   Mesh Pipeline (Mesh Adapter 670000000000000000000002)
 #     per reading: W -> kW, grid sign, PV and house load (ExecuteCSharp@1), CreateUpdateInfo
-#     -> SaveStreamDataInArchive@1 (Inverter, GridConnection, Site, PhotovoltaicSystem, BatteryStorage)
-#     -> ApplyChanges@1
+#     -> SaveStreamDataInArchive@1 (Inverter, GridConnection, Site, PhotovoltaicSystem, BatteryStorage,
+#        inverter and grid energy counters) -> ApplyChanges@1
+#   IDM Edge Pipeline c07 (same Modbus adapter, AB#11749)
+#     FromPolling@1 every 30 s -> ReadModbusRegister@2 with the shipped profile idm-navigator-2
+#     (input registers, function code 4 only, maxGap 0, no write node) -> BufferData@1 1 min
+#     -> ToPipelineDataEvent@1 -> IDM Mesh Pipeline c08
+#   IDM Mesh Pipeline c08 (Mesh Adapter 670000000000000000000002)
+#     per reading: plausibility filter, IDM mode bit field -> HeatPumpOperatingMode, CreateUpdateInfo
+#     -> SaveStreamDataInArchive@1 (HeatPump) -> ApplyChanges@1
 #
-# BEFORE IMPORT replace MODBUS_HOST with the inverter's LAN address (never commit the real address).
+# BEFORE IMPORT replace MODBUS_HOST with the inverter's LAN address and IDM_HOST with the heat pump
+# controller's LAN address (never commit a real address).
+#
+# Sentinel filter (AB#11749): no device sentinel reaches an archive. The plug writes null for the
+# SunSpec "not implemented" values of the inverter and meter profiles (0x8000, acc32 0, NaN). It does
+# not catch the float sentinel -3.4e38 (-FLT_MAX), which the unverified battery profile returned once
+# for B_StateOfEnergy (2026-12-24 18:00Z), nor values out of range. The mesh pipelines therefore pass
+# every float value and every counter through one range check (ExecuteCSharp@1 "plausible"): a value
+# outside its range, NaN or infinite becomes null before CreateUpdateInfo@1.
 #
 # Scale factors: ReadModbusRegister@2 reads every SunSpec value together with its scale-factor
 # register in ONE block read (profile field scaleFactorRegister) and writes value * 10^SF, so the
@@ -25,8 +41,13 @@ dependencies:
 # float are written as null; every derived value below is null when one of its inputs is null.
 #
 # Registers (protocol addresses, base 0 = the profiles; the SolarEdge note and mbpoll -r count from 1):
-#   inverter 40083 I_AC_Power (SF 40084), 40100 I_DC_Power (SF 40101), 40107 I_Status
-#   meter 1  40206 M_AC_Power total (SF 40210), model id 40188 (203 = three-phase wye on site)
+#   inverter 40083 I_AC_Power (SF 40084), 40100 I_DC_Power (SF 40101), 40107 I_Status,
+#            40093 I_AC_Energy_WH acc32 (SF 40095), lifetime AC energy in Wh
+#   meter 1  40206 M_AC_Power total (SF 40210), model id 40188 (203 = three-phase wye on site),
+#            40226 M_Exported / 40234 M_Imported acc32 total (SF 40242), in Wh
+#   IDM      input registers 1000 outdoor (verified on site), 1050 flow, 1052 return, 1014 hot water
+#            top, 1090 heat pump operating mode (bit field), 4122 electrical power (kW); all f32 except
+#            1090 (u16); every point except 1000 is an ASSUMPTION (profile idm-navigator-2 0.9.0)
 #   battery  0xE174 B_Power float32, 0xE184 B_StateOfEnergy float32, 0xE186 B_Status
 #            UNVERIFIED: profile solaredge-battery 0.9.0 is built from community sources (AB#11686)
 #
@@ -70,6 +91,8 @@ entities:
       - id: System.Communication/ChartName
         value: octo-modbus-plug
       # ReadModbusRegister@2 and the SolarEdge profiles ship with octo-modbus-plug 3.5.118 (release r3.5.118).
+      # The IDM pipeline c07 needs the profile idm-navigator-2 (AB#11749): before c07 is deployed, raise
+      # this to the first octo-modbus-plug release that ships it (docs/site-pilot.md, phase-2 runbook).
       - id: System.Communication/ChartVersion
         value: "3.5.118"
       - id: System.Communication/DeploymentState
@@ -86,8 +109,8 @@ entities:
         value: Pilotstandort Energie
       - id: System/Description
         value: >-
-          Reads inverter, grid meter and battery over Modbus TCP / SunSpec on the edge (read-only,
-          ReadModbusRegister@2) and archives the values through the Mesh Adapter.
+          Reads inverter, grid meter, battery and the IDM heat pump over Modbus TCP on the edge
+          (read-only, ReadModbusRegister@2) and archives the values through the Mesh Adapter.
 
   # ------------------------------------------------------------
   # Edge Pipeline: read-only poll with ReadModbusRegister@2 and the SolarEdge profiles
@@ -126,14 +149,14 @@ entities:
                   host: MODBUS_HOST
                   port: 502
                   profile: solaredge-inverter
-                  profilePoints: [I_AC_Power, I_DC_Power, I_Status]
+                  profilePoints: [I_AC_Power, I_DC_Power, I_Status, I_AC_Energy_WH]
                   targetPath: $.inverter
                   timeStampPath: $.inverter.timestamp
                 - name: meter
                   host: MODBUS_HOST
                   port: 502
                   profile: solaredge-meter
-                  profilePoints: [M_SunSpec_DID, M_AC_Power]
+                  profilePoints: [M_SunSpec_DID, M_AC_Power, M_Exported, M_Imported]
                   targetPath: $.meter
                   timeStampPath: $.meter.timestamp
                 # UNVERIFIED register layout (AB#11686); its values are flagged in docs/site-pilot.md.
@@ -184,6 +207,104 @@ entities:
                 # Inputs are already scaled watts (ReadModbusRegister@2 applies the SunSpec scale
                 # factors). Args["x"] == null catches a missing value or a null written for 0x8000 / NaN.
                 # Nodes with the same script text compile once.
+                # Plausibility filter (AB#11749): one script for every check, null outside [min, max],
+                # NaN or infinite, else value * factor. Catches the float sentinel -3.4e38 of the battery
+                # profile and counters the plug did not already null (SunSpec acc32 0 = not accumulated).
+                - type: ExecuteCSharp@1
+                  description: plausible battery power W
+                  targetPath: $.key.clean.battW
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.battery.B_Power
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: -100000
+                      dataType: DOUBLE
+                    - name: max
+                      value: 100000
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible battery state of energy %
+                  targetPath: $.key.clean.soe
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.battery.B_StateOfEnergy
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: 0
+                      dataType: DOUBLE
+                    - name: max
+                      value: 100
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible inverter lifetime energy kWh
+                  targetPath: $.key.clean.acEnergyKwh
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.inverter.I_AC_Energy_WH
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: 1
+                      dataType: DOUBLE
+                    - name: max
+                      value: 1000000000000
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 0.001
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible grid import counter kWh
+                  targetPath: $.key.clean.importKwh
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.meter.M_Imported
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: 1
+                      dataType: DOUBLE
+                    - name: max
+                      value: 1000000000000
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 0.001
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible grid export counter kWh
+                  targetPath: $.key.clean.exportKwh
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.meter.M_Exported
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: 1
+                      dataType: DOUBLE
+                    - name: max
+                      value: 1000000000000
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 0.001
+                      dataType: DOUBLE
                 - type: ExecuteCSharp@1
                   description: inverter AC power kW
                   targetPath: $.key.acPowerKw
@@ -254,7 +375,7 @@ entities:
                       dataType: DOUBLE
                       optional: true
                     - name: batt
-                      valuePath: $.key.battery.B_Power
+                      valuePath: $.key.clean.battW
                       dataType: DOUBLE
                       optional: true
                 # Battery charge and discharge, each >= 0 as the board expects (UNVERIFIED register).
@@ -265,7 +386,7 @@ entities:
                   code: 'if (Args["w"] == null) return null; return Math.Max(0.0, w / 1000.0 * sign);'
                   arguments:
                     - name: w
-                      valuePath: $.key.battery.B_Power
+                      valuePath: $.key.clean.battW
                       dataType: DOUBLE
                       optional: true
                     - name: sign
@@ -278,7 +399,7 @@ entities:
                   code: 'if (Args["w"] == null) return null; return Math.Max(0.0, w / 1000.0 * sign);'
                   arguments:
                     - name: w
-                      valuePath: $.key.battery.B_Power
+                      valuePath: $.key.clean.battW
                       dataType: DOUBLE
                       optional: true
                     - name: sign
@@ -307,6 +428,10 @@ entities:
                     - attributeName: OperatingState
                       attributeValueType: Int
                       valuePath: $.key.inverter.I_Status
+                    # lifetime counter, kWh (archive b007; b001 does not store it)
+                    - attributeName: EnergyProduced
+                      attributeValueType: Double
+                      valuePath: $.key.clean.acEnergyKwh
                 # The energy-flow widgets read the PV output from PhotovoltaicSystem.TotalCurrentPower.
                 # On the hybrid inverter it is the derived PV power, not the AC power.
                 - type: CreateUpdateInfo@1
@@ -334,7 +459,7 @@ entities:
                   attributeUpdates:
                     - attributeName: StateOfCharge
                       attributeValueType: Double
-                      valuePath: $.key.battery.B_StateOfEnergy
+                      valuePath: $.key.clean.soe
                     - attributeName: ChargingPower
                       attributeValueType: Double
                       valuePath: $.key.battChargeKw
@@ -354,6 +479,13 @@ entities:
                     - attributeName: ActivePower
                       attributeValueType: Double
                       valuePath: $.key.gridPowerKw
+                    # meter counters, kWh (archive b008; b002 does not store them)
+                    - attributeName: ImportedEnergy
+                      attributeValueType: Double
+                      valuePath: $.key.clean.importKwh
+                    - attributeName: ExportedEnergy
+                      attributeValueType: Double
+                      valuePath: $.key.clean.exportKwh
                 - type: CreateUpdateInfo@1
                   description: site house load
                   targetPath: $._updateItems
@@ -394,6 +526,247 @@ entities:
               description: archive pv system
               path: $._updateItems
               archiveRtId: 6b11680a000000000000b005
+            # AB#11749: energy counters, from the same inverter and grid rows
+            - type: SaveStreamDataInArchive@1
+              description: archive inverter energy counter
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b007
+            - type: SaveStreamDataInArchive@1
+              description: archive grid energy counters
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b008
+            - type: FilterLatestUpdateInfo@1
+              path: $._updateItems
+              targetPath: $._updateItems
+            - type: ApplyChanges@1
+              path: $._updateItems
+
+  # ------------------------------------------------------------
+  # AB#11749 IDM Edge Pipeline: read-only poll of the IDM Navigator 2.0 heat pump controller
+  # ------------------------------------------------------------
+  # Own pipeline on the same Modbus adapter: the IDM controller is another host, and a slow or
+  # missing heat pump never delays the 10 s SolarEdge poll. Function code 4 only (the profile's input
+  # registers), no write node; never write an IDM register (its writes go to the controller's EEPROM).
+  # maxGap 0: the controller does not answer a request that spans an unmapped register.
+  - rtId: 6b11680a0000000000000c07
+    ckTypeId: System.Communication/Pipeline
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000c03
+        targetCkTypeId: System.Communication/DataFlow
+      - roleId: System.Communication/Executes
+        targetRtId: 6b11680a0000000000000c02
+        targetCkTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: IDM Edge Pipeline Pilotstandort
+      - id: System/Enabled
+        value: true
+      - id: System.Communication/PipelineDefinition
+        value: |-
+          triggers:
+            - type: FromPolling@1
+              interval: 00:00:30
+          transformations:
+            # One device; a failed read fails this run (nothing is buffered for it), so a gap in the
+            # archive means the controller did not answer.
+            - type: ReadModbusRegister@2
+              devices:
+                - name: heatpump
+                  host: IDM_HOST
+                  port: 502
+                  maxGap: 0
+                  profile: idm-navigator-2
+                  profilePoints: [outdoorTemperature, flowTemperature, returnTemperature, hotWaterTemperatureTop, heatPumpOperatingMode, electricalPower]
+                  targetPath: $.heatpump
+                  timeStampPath: $.heatpump.timestamp
+            - type: BufferData@1
+              bufferTime: 00:01:00
+              transformations:
+                - type: ToPipelineDataEvent@1
+                  description: Load to event hub
+                  targetPath: $.data
+                  targetPipelineRtId: 6b11680a0000000000000c08
+
+  # ------------------------------------------------------------
+  # AB#11749 IDM Mesh Pipeline: plausibility filter, operating mode, archive, apply
+  # ------------------------------------------------------------
+  - rtId: 6b11680a0000000000000c08
+    ckTypeId: System.Communication/Pipeline
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a0000000000000c03
+        targetCkTypeId: System.Communication/DataFlow
+      - roleId: System.Communication/Executes
+        targetRtId: '670000000000000000000002'
+        targetCkTypeId: System.Communication/Adapter
+    attributes:
+      - id: System/Name
+        value: IDM Mesh Pipeline Pilotstandort
+      - id: System/Enabled
+        value: true
+      - id: System.Communication/PipelineDefinition
+        value: |-
+          triggers:
+            - type: FromPipelineDataEvent@1
+              description: Heat pump readings buffered by the IDM edge pipeline
+          transformations:
+            - type: ForEach@1
+              iterationPath: $.data
+              targetPath: $.x
+              documentMode: REPLACE
+              mergePath: $._updateItems
+              transformations:
+                # Plausibility filter: null outside [min, max], NaN or infinite (same script as the
+                # SolarEdge mesh pipeline). A sensor that is not fitted reads -1.0 on the IDM; such
+                # points are not in the profile, and -1.0 is a valid outdoor temperature.
+                - type: ExecuteCSharp@1
+                  description: plausible outdoor temperature
+                  targetPath: $.key.clean.outdoor
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.heatpump.outdoorTemperature
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: -60
+                      dataType: DOUBLE
+                    - name: max
+                      value: 70
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible flow temperature
+                  targetPath: $.key.clean.flow
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.heatpump.flowTemperature
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: -30
+                      dataType: DOUBLE
+                    - name: max
+                      value: 120
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible return temperature
+                  targetPath: $.key.clean.return
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.heatpump.returnTemperature
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: -30
+                      dataType: DOUBLE
+                    - name: max
+                      value: 120
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible hot water temperature
+                  targetPath: $.key.clean.hotWater
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.heatpump.hotWaterTemperatureTop
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: -30
+                      dataType: DOUBLE
+                    - name: max
+                      value: 120
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                - type: ExecuteCSharp@1
+                  description: plausible electrical power kW
+                  targetPath: $.key.clean.powerKw
+                  returnType: DOUBLE
+                  code: 'if (Args["v"] == null) return null; if (double.IsNaN(v) || double.IsInfinity(v) || v < min || v > max) return null; return v * factor;'
+                  arguments:
+                    - name: v
+                      valuePath: $.key.heatpump.electricalPower
+                      dataType: DOUBLE
+                      optional: true
+                    - name: min
+                      value: 0
+                      dataType: DOUBLE
+                    - name: max
+                      value: 100
+                      dataType: DOUBLE
+                    - name: factor
+                      value: 1
+                      dataType: DOUBLE
+                # IDM 1090 is a bit field (0 off, 1 heating, 2 cooling, 4 hot water, 8 defrosting; ASSUMPTION,
+                # profile idm-navigator-2). Mapped to SiteEnergy/HeatPumpOperatingMode keys, defrosting before
+                # hot water before cooling before heating: 0 Off, 6 Defrost, 5 DomesticHotWater,
+                # 3 ActiveCooling, 2 Heating; any other value -> null.
+                - type: ExecuteCSharp@1
+                  description: heat pump operating mode
+                  targetPath: $.key.clean.mode
+                  returnType: INT
+                  code: 'if (Args["m"] == null) return null; var b = (int)m; if (b == 0) return 0; if ((b & 8) != 0) return 6; if ((b & 4) != 0) return 5; if ((b & 2) != 0) return 3; if ((b & 1) != 0) return 2; return null;'
+                  arguments:
+                    - name: m
+                      valuePath: $.key.heatpump.heatPumpOperatingMode
+                      dataType: DOUBLE
+                      optional: true
+                - type: CreateUpdateInfo@1
+                  description: heat pump
+                  targetPath: $._updateItems
+                  targetValueKind: Array
+                  targetValueWriteMode: Append
+                  updateKind: UPDATE
+                  rtId: 6b11680a0000000000000a06
+                  ckTypeId: SiteEnergy/HeatPump
+                  timestampPath: $.key.heatpump.timestamp
+                  attributeUpdates:
+                    - attributeName: OutdoorTemp
+                      attributeValueType: Double
+                      valuePath: $.key.clean.outdoor
+                    - attributeName: SupplyTemp
+                      attributeValueType: Double
+                      valuePath: $.key.clean.flow
+                    - attributeName: ReturnTemp
+                      attributeValueType: Double
+                      valuePath: $.key.clean.return
+                    - attributeName: DomesticHotWaterTemp
+                      attributeValueType: Double
+                      valuePath: $.key.clean.hotWater
+                    - attributeName: OperatingMode
+                      attributeValueType: Int
+                      valuePath: $.key.clean.mode
+                    - attributeName: PowerConsumption
+                      attributeValueType: Double
+                      valuePath: $.key.clean.powerKw
+            - type: Flatten@1
+              path: $.x[*][*]
+              targetPath: $._updateItems
+            - type: Project@1
+              fields:
+                - path: $.x
+            - type: SaveStreamDataInArchive@1
+              description: archive heat pump
+              path: $._updateItems
+              archiveRtId: 6b11680a000000000000b006
             - type: FilterLatestUpdateInfo@1
               path: $._updateItems
               targetPath: $._updateItems

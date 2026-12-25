@@ -1,6 +1,6 @@
 # SiteEnergy CK model
 
-`SiteEnergy-1.0.0` is a stripped-down construction kit model for one site with PV, a home battery, a
+`SiteEnergy-1.1.0` is a stripped-down construction kit model for one site with PV, a home battery, a
 grid import/export meter and a read-only heat pump. It was built for the pilot site of AB#11680 (Epic
 AB#10772) on the pattern of the EnergyIQ model of Firmianstraße (`src/EnergyIqCkModel`).
 
@@ -25,7 +25,8 @@ Dependencies: `Basic-[2.5,3.0)` (NamedEntity, Tree, TreeNode) and `Basic.Energy-
 |---|---|---|---|
 | Spatial structure | Site → Building → BuildingStorey → Space, ExternalSpace | Site only; devices are direct children (`System/ParentChild`) | One small site, no room data |
 | `GridConnection` | derives from `Meter` → `BuildingElement`, anchored via `SpaceElements` | derives from `Basic/TreeNode`, child of `Site`; carries the meter attributes it needs (`MeterIdentifier`, `ImportedEnergy`, `ExportedEnergy`, `ActivePower`) | No `Meter`/`BuildingElement` hierarchy in the stripped model |
-| `HeatPump` | derives from `TechnicalSystem` | derives from `Basic/TreeNode`; only `OperatingMode`, `SupplyTemp`, `ReturnTemp`, `DomesticHotWaterTemp`, `PowerConsumption` | Read-only pilot values of the IDM controller |
+| `HeatPump` | derives from `TechnicalSystem` | derives from `Basic/TreeNode`; only `OperatingMode`, `SupplyTemp`, `ReturnTemp`, `DomesticHotWaterTemp`, `PowerConsumption`, `OutdoorTemp` (1.1.0) | Read-only pilot values of the IDM controller |
+| `HeatPump.OutdoorTemp` (1.1.0) | — (weather/room sensors) | new attribute | The IDM controller measures the outdoor temperature (AB#11749) |
 | `HeatPump.DomesticHotWaterTemp` | `ThermalEnergyStorage.StorageTempTop` | new attribute | No storage type in the stripped model |
 | `Inverter.EnergyProduced` | only on `PVString` (`EnergyProducedKWh`) | on `Inverter` (same attribute id `EnergyProducedKWh`) | The SunSpec lifetime energy counter belongs to the inverter |
 | `Inverter.OperatingState` | — | new (`InverterOperatingState`, raw SunSpec `I_Status`) | Shows whether the inverter produces, sleeps or is in fault |
@@ -35,6 +36,13 @@ Dependencies: `Basic-[2.5,3.0)` (NamedEntity, Tree, TreeNode) and `Basic.Energy-
 
 Enums `DistributionSystemType`, `GridConnectionDirection`, `HeatPumpOperatingMode` and the association
 roles `SystemMembers`, `FormalMeteringPoint` are copied unchanged.
+
+## Versions
+
+| Version | Change |
+|---|---|
+| 1.0.0 | First version (AB#11680) |
+| 1.1.0 | Additive: `HeatPump.OutdoorTemp` (AB#11749). The heat pump and energy-counter values otherwise use the existing attributes (`HeatPump.SupplyTemp`, `ReturnTemp`, `DomesticHotWaterTemp`, `OperatingMode`, `PowerConsumption`; `Inverter.EnergyProduced`; `GridConnection.ImportedEnergy`, `ExportedEnergy`) |
 
 ## Build and validate
 

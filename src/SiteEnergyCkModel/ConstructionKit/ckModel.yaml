@@ -7,4 +7,5 @@ $schema: https://schemas.meshmakers.cloud/construction-kit-meta.schema.json
 dependencies:
 - Basic-[2.5,3.0)
 - Basic.Energy-[1.10,2.0)
-modelId: SiteEnergy-1.0.0
+# 1.1.0 (AB#11749, additive): HeatPump.OutdoorTemp for the read-only IDM heat pump.
+modelId: SiteEnergy-1.1.0

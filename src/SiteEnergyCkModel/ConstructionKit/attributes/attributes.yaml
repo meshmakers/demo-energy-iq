@@ -126,3 +126,6 @@ attributes:
 - id: PowerConsumption
   valueType: Double
   description: "Power consumption (kW)"
+- id: OutdoorTemp
+  valueType: Double
+  description: "SiteEnergy only (1.1.0): outdoor temperature measured by the heat pump controller (°C). EnergyIQ takes it from a weather or room sensor"

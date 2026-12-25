@@ -159,6 +159,9 @@ types:
   - id: ${this}/PowerConsumption
     name: PowerConsumption
     isOptional: true
+  - id: ${this}/OutdoorTemp
+    name: OutdoorTemp
+    isOptional: true
   - id: ${this}/IsRunning
     name: IsRunning
     isOptional: true

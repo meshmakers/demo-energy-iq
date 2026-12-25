@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- AB#11749: **Pilot heat pump and energy counters, read-only** (stacked on AB#11680). `SiteEnergy-1.1.0` (additive
+  `HeatPump.OutdoorTemp`), blueprint `SiteEnergy.Pilot-1.1.0`: raw archives `…b006` (heat pump), `…b007` (inverter
+  lifetime energy) and `…b008` (grid import/export counters), so `…b001`-`…b005` stay unchanged. Edge pipeline `…c04`
+  also reads `I_AC_Energy_WH`, `M_Exported`, `M_Imported`; new IDM edge pipeline `…c07` (profile `idm-navigator-2`,
+  function code 4 only, `maxGap: 0`, every 30 s, placeholder `IDM_HOST`) and IDM mesh pipeline `…c08`. A plausibility
+  filter in both mesh pipelines turns sentinels (float -3.4e38, NaN, out of range, counter 0) into `null` before
+  anything is archived. Board: heat pump tile `…d415` and counter tables `…d416`/`…d417`. Local simulations `…c09`
+  (IDM) and `…c0a` (sentinel reading). Docs: `docs/site-pilot.md`, section "Heat pump and energy counters".
+
 - AB#11680: **SiteEnergy pilot (single site, read-only edge Modbus/SunSpec)**. New CK model `SiteEnergy-1.0.0`
   (`src/SiteEnergyCkModel`, a stripped-down model on EnergyIQ type and attribute names, deviations in its README), blueprint
   `SiteEnergy.Pilot-1.0.0` (5 raw + 4 rollup archives, process diagram copy, MeshBoard "Energie Pilotstandort"),

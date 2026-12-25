@@ -11,7 +11,7 @@ meter numbers, IP addresses or credentials. They live only on the edge device, i
 
 | Path | What |
 |---|---|
-| `src/SiteEnergyCkModel` | `SiteEnergy-1.0.0`, stripped-down CK model built on EnergyIQ shapes (README lists the deviations) |
+| `src/SiteEnergyCkModel` | `SiteEnergy-1.1.0` (1.1.0: `HeatPump.OutdoorTemp`, AB#11749), stripped-down CK model built on EnergyIQ shapes (README lists the deviations) |
 | `src/blueprints/SiteEnergy.Pilot` | blueprint: model, archives and rollups (`seed-data/archives`), board + process diagram (`seed-data/ui`) |
 | `data/site-pilot/rt-site-pilot.yaml` | site master data (Site, DistributionSystem, PhotovoltaicSystem, Inverter, BatteryStorage, GridConnection, HeatPump) - generic names only |
 | `data/site-pilot/rt-site-pilot-dataflow.yaml` | edge deployment site, Modbus adapter, edge pipeline and mesh pipeline; placeholder `MODBUS_HOST` |
@@ -184,6 +184,38 @@ when it flushes on the Mesh Adapter. The edge pipeline is not affected: the Modb
 `IEtlContext` that BufferData@1 flushes with. The edge half itself (ReadModbusRegister@2 against the
 device) can only run on edge-0004; the decoding and scale-factor handling of the SolarEdge profiles is
 covered by the octo-plug-modbus tests (`ReadModbusRegisterV2SolarEdgePointTests`).
+
+## Heat pump and energy counters (AB#11749, phase 2)
+
+Status: written on branch `gerald/AB#11749_pilot-heatpump-counters` (stacked on the AB#11680 branch), not yet verified
+on a lane stack and not imported on prod-1.
+
+| Part | What |
+|---|---|
+| Model | `SiteEnergy-1.1.0`, additive: `HeatPump.OutdoorTemp`. Counters use the existing `Inverter.EnergyProduced`, `GridConnection.ImportedEnergy` / `ExportedEnergy` (kWh) |
+| Edge c04 | also reads `I_AC_Energy_WH` (inverter, acc32, SF 40095) and `M_Exported` / `M_Imported` (meter, acc32, SF 40242); the plug writes Wh and nulls the SunSpec acc32 0 ("not accumulated") |
+| Edge c07 (new) | IDM Navigator 2.0, profile `idm-navigator-2` (octo-plug-modbus, AB#11749 phase 1): input registers only (function code 4), `maxGap: 0`, every 30 s, buffered 1 min; own pipeline, so the IDM never delays the 10 s SolarEdge poll; placeholder `IDM_HOST` |
+| Mesh c05 | plausibility filter, counters Wh -> kWh, archives `…b007` (inverter counter) and `…b008` (grid counters) next to `…b001`-`…b005` |
+| Mesh c08 (new) | plausibility filter, IDM mode bit field -> `HeatPumpOperatingMode`, `HeatPump` (`…a06`) -> archive `…b006` |
+| Archives | new raw archives `…b006` (HeatPump), `…b007` (Inverter `EnergyProduced`), `…b008` (GridConnection `ImportedEnergy`, `ExportedEnergy`); `…b001`-`…b005` keep their columns: an archive stores only its own columns of a row |
+| Board | heat pump tile `…d415` (newest row of `…b006`: outdoor, flow, return, hot water, operating mode as text, electrical power), counter tables `…d416` (grid) and `…d417` (inverter), queries `…d318`-`…d320`, selector `waermepumpe` in `…d001` |
+| Simulation | `…c06` sends counters too; `…c0a` a sentinel reading; `…c09` an IDM reading (invented values, local only) |
+
+**Sentinel filter.** No device sentinel reaches an archive. The plug nulls the SunSpec "not implemented" values of the
+inverter and meter profiles (0x8000, acc32 0, NaN), but not the float -3.4e38 (-FLT_MAX) the unverified battery profile
+returned once for `B_StateOfEnergy` (2026-12-24 18:00Z), nor out-of-range values. Both mesh pipelines pass every float
+value and every counter through one script (`ExecuteCSharp@1`, "plausible ..."): outside `[min, max]`, NaN or infinite
+-> `null`, else `value * factor`. Ranges: battery power ±100 kW, state of energy 0-100 %, counters 1 Wh-10^12 Wh,
+outdoor -60..70 °C, flow/return/hot water -30..120 °C, electrical power 0-100 kW.
+
+**IDM operating mode.** Register 1090 is a bit field (0 off, 1 heating, 2 cooling, 4 hot water, 8 defrosting;
+assumption of the profile). Mapped to `HeatPumpOperatingMode`: 0 -> Off (0), defrosting -> Defrost (6), hot water ->
+DomesticHotWater (5), cooling -> ActiveCooling (3), heating -> Heating (2), in this priority; other values -> `null`.
+
+**Read-only (criterion 2).** c07 has one `ReadModbusRegister@2` node with the input-register profile; the data flow
+has no Modbus write node. Never write an IDM register, also not for tests.
+
+The phase-2 prod-1 runbook follows below the existing runbook once the lane verification is recorded.
 
 ## Board "Energie Pilotstandort" (criteria 4 and 5)
 
@@ -394,10 +426,11 @@ context is shared state across sessions and can switch under you; stop if either
 - Battery register layout and sign (`solaredge-battery` 0.9.0) and the PV formula: on-site check 4,
   AB#11686. Until then PV power and battery values are flagged unverified.
 - Inverter lifetime energy (`I_AC_Energy_WH`, on a hybrid it includes battery discharge) and the meter
-  energy counters (`M_Exported`/`M_Imported`): moved to AB#11749; until then energies are integrated from power.
+  energy counters (`M_Exported`/`M_Imported`): read and archived with AB#11749 (section "Heat pump and energy
+  counters"); the board energies stay integrals of the power values.
 - Board platform gaps (section "Board"): widget-level time window, storable current day/month filter, stale
   marking, time of the maximum. Until then: one chosen range on the board, peak time only in the window table, no
   stale marking.
 - Board criterion 4/5 parts and the 6 new rollups are not yet verified against a running stack (no devstack build of
   this repository, AB#11683) and not imported on prod-1 (step 5b, Gerald's go).
-- Heat pump registers: moved to AB#11749 (no IDM profile yet).
+- Heat pump: AB#11749 (section "Heat pump and energy counters"); every IDM point except the outdoor temperature is an assumption of the profile `idm-navigator-2`.

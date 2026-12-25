@@ -13,6 +13,8 @@ $schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
 #   Letzter Wert ...       time of the newest row of the grid, inverter and battery archives
 #   kWh tiles, Hausverbrauch, Autarkie, Tagesbilanz, Bezugsspitzen  criterion 4 (section at the end)
 #   Netz / PV / Hausverbrauch  line charts on the raw archives, resolution-aware over the 5-minute rollups
+#   Wärmepumpe, Zählerstände  AB#11749: newest row of the heat pump archive b006 and of the counter
+#                          archives b008 (grid) and b007 (inverter), no time filter
 #
 # Board time filter default: last 7 days (the "chosen range"); "Tag" in the toolbar = today.
 # House load on the energy widgets = PV + grid import + battery discharge - grid export - battery
@@ -25,7 +27,7 @@ dependencies:
   - System-[2.0,3.0)
   - System.StreamData-[1.2,2.0)
   - System.UI-[2.1,3.0)
-  - SiteEnergy-[1.0,2.0)
+  - SiteEnergy-[1.1,2.0)
 entities:
 
   # Process diagram "Energiefluss live" of the pilot (generic, names no site). Started as a copy of the
@@ -73,9 +75,9 @@ entities:
         value: "Energie Pilotstandort"
       - id: System/Description
         value: |-
-          Energieübersicht des Pilotstandorts (AB#11680). Energiefluss live: aktuelle Leistung von Netz (+ Bezug, − Einspeisung), PV, Batterie und Hausverbrauch in kW. Darunter Berechnung, Zeit des letzten Werts je Gerät, Energiebilanz und Autarkie des gewählten Zeitraums (Zeitfilter; Tag = heute), Tagesbilanz je Tag, höchste 15-Minuten-Bezugsspitzen je Tag und Monat mit Uhrzeit sowie Netzleistung, PV-Leistung und Hausverbrauch aus den Archiven. Hausverbrauch = PV + Netzbezug + Batterie entladen − Einspeisung − Batterie geladen; Energie = zeitgewichtetes Integral der gespeicherten Leistungswerte (alle 10 s).
+          Energieübersicht des Pilotstandorts (AB#11680). Energiefluss live: aktuelle Leistung von Netz (+ Bezug, − Einspeisung), PV, Batterie und Hausverbrauch in kW. Darunter Berechnung, Zeit des letzten Werts je Gerät, Energiebilanz und Autarkie des gewählten Zeitraums (Zeitfilter; Tag = heute), Tagesbilanz je Tag, höchste 15-Minuten-Bezugsspitzen je Tag und Monat mit Uhrzeit sowie Netzleistung, PV-Leistung und Hausverbrauch aus den Archiven. Hausverbrauch = PV + Netzbezug + Batterie entladen − Einspeisung − Batterie geladen; Energie = zeitgewichtetes Integral der gespeicherten Leistungswerte (alle 10 s). Unten: letzter Wert der Wärmepumpe (nur lesend) und die Zählerstände von Netzzähler und Wechselrichter.
           ---MESHBOARD_VARIABLES---
-          {"timeFilter": {"enabled": true, "selection": {"type": "relative", "relativeValue": 7, "relativeUnit": "days"}}, "autoRefreshSeconds": 60, "entitySelectors": [{"id": "standort", "label": "Standort", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [{"attributePath": "name", "variableName": "standortName"}], "showInToolbar": true, "defaultRtId": "6b11680a0000000000000a10", "filters": [{"attributePath": "systemType", "operator": "EQUALS", "comparisonValue": "ELECTRICAL"}]}, {"id": "netz", "label": "Netzanschluss", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/GridConnection", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "pv", "label": "PV-Anlage", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/PhotovoltaicSystem", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "batterie", "label": "Batterie", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/BatteryStorage"}]}}, {"id": "wechselrichter", "label": "Wechselrichter", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/Inverter"}]}}, {"id": "haus", "label": "Standort (Hausverbrauch)", "ckTypeId": "SiteEnergy/Site", "attributeMappings": [], "showInToolbar": false, "defaultRtId": "6b11680a0000000000000a01"}]}
+          {"timeFilter": {"enabled": true, "selection": {"type": "relative", "relativeValue": 7, "relativeUnit": "days"}}, "autoRefreshSeconds": 60, "entitySelectors": [{"id": "standort", "label": "Standort", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [{"attributePath": "name", "variableName": "standortName"}], "showInToolbar": true, "defaultRtId": "6b11680a0000000000000a10", "filters": [{"attributePath": "systemType", "operator": "EQUALS", "comparisonValue": "ELECTRICAL"}]}, {"id": "netz", "label": "Netzanschluss", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/GridConnection", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "pv", "label": "PV-Anlage", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"targetCkTypeId": "SiteEnergy/PhotovoltaicSystem", "roleId": "SiteEnergy/SystemMembers", "direction": "out"}}, {"id": "batterie", "label": "Batterie", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/BatteryStorage"}]}}, {"id": "wechselrichter", "label": "Wechselrichter", "ckTypeId": "SiteEnergy/DistributionSystem", "attributeMappings": [], "showInToolbar": false, "followsSelectorId": "standort", "childScope": {"path": [{"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/PhotovoltaicSystem"}, {"roleId": "SiteEnergy/SystemMembers", "direction": "out", "targetCkTypeId": "SiteEnergy/Inverter"}]}}, {"id": "haus", "label": "Standort (Hausverbrauch)", "ckTypeId": "SiteEnergy/Site", "attributeMappings": [], "showInToolbar": false, "defaultRtId": "6b11680a0000000000000a01"}, {"id": "waermepumpe", "label": "Wärmepumpe", "ckTypeId": "SiteEnergy/HeatPump", "attributeMappings": [], "showInToolbar": false, "defaultRtId": "6b11680a0000000000000a06"}]}
       - id: System.UI/Dashboard.Columns
         value: 12
       - id: System.UI/Dashboard.RowHeight
@@ -1149,3 +1151,179 @@ entities:
       - id: System/StreamDataQuery.Limit
         value: 1
 
+  # ------------------------------------------------------------
+  # AB#11749: heat pump tile and energy counters (newest archive row, no time filter)
+  # ------------------------------------------------------------
+  - rtId: 6b11680a000000000000d415
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Wärmepumpe'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 51
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 12
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d318'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "OutdoorTemp", "title": "Außen (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "SupplyTemp", "title": "Vorlauf (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "ReturnTemp", "title": "Rücklauf (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "DomesticHotWaterTemp", "title": "Warmwasser (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "OperatingMode", "title": "Betriebsart", "valueLabels": {"0": {"label": "Aus"}, "1": {"label": "Standby"}, "2": {"label": "Heizen"}, "3": {"label": "Kühlen"}, "4": {"label": "Passiv kühlen"}, "5": {"label": "Warmwasser"}, "6": {"label": "Abtauen"}, "7": {"label": "Störung"}}}, {"field": "PowerConsumption", "title": "Leistung el. (kW)", "dataType": "numeric", "format": "1.2-2"}], "pageSize": 1, "sortable": false, "queryName": "Wärmepumpe letzter Wert", "queryRtId": "6b11680a000000000000d318", "queryFamily": "streamData", "entitySelectorId": "waermepumpe", "ignoreTimeFilter": true, "description": "IDM-Wärmepumpe, nur lesend (AB#11749). Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert. Außer der Außentemperatur sind die Registerbedeutungen Annahmen (Profil idm-navigator-2)."}
+
+  - rtId: 6b11680a000000000000d416
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Zählerstand Netz'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 1
+      - id: System.UI/DashboardWidget.Row
+        value: 54
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 6
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d319'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "ImportedEnergy", "title": "Bezug gesamt (kWh)", "dataType": "numeric", "format": "1.1-1"}, {"field": "ExportedEnergy", "title": "Einspeisung gesamt (kWh)", "dataType": "numeric", "format": "1.1-1"}], "pageSize": 1, "sortable": false, "queryName": "Zählerstand Netz", "queryRtId": "6b11680a000000000000d319", "queryFamily": "streamData", "entitySelectorId": "netz", "ignoreTimeFilter": true, "description": "Zählerstände des Netzzählers (SunSpec M_Imported / M_Exported). Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert."}
+
+  - rtId: 6b11680a000000000000d417
+    ckTypeId: System.UI/DashboardWidget
+    associations:
+      - roleId: System/ParentChild
+        targetRtId: 6b11680a000000000000d001
+        targetCkTypeId: System.UI/Dashboard
+    attributes:
+      - id: System/Name
+        value: 'Zählerstand Wechselrichter'
+      - id: System.UI/DashboardWidget.Type
+        value: table
+      - id: System.UI/DashboardWidget.Col
+        value: 7
+      - id: System.UI/DashboardWidget.Row
+        value: 54
+      - id: System.UI/DashboardWidget.ColSpan
+        value: 6
+      - id: System.UI/DashboardWidget.RowSpan
+        value: 3
+      - id: System.UI/DashboardWidget.DataSourceType
+        value: systemQuery
+      - id: System.UI/DashboardWidget.DataSourceCkTypeId
+        value: ''
+      - id: System.UI/DashboardWidget.DataSourceRtId
+        value: '6b11680a000000000000d320'
+      - id: System.UI/DashboardWidget.Config
+        value: |-
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "EnergyProduced", "title": "AC-Energie gesamt (kWh)", "dataType": "numeric", "format": "1.1-1"}], "pageSize": 1, "sortable": false, "queryName": "Zählerstand Wechselrichter", "queryRtId": "6b11680a000000000000d320", "queryFamily": "streamData", "entitySelectorId": "wechselrichter", "ignoreTimeFilter": true, "description": "Lebensdauer-Energiezähler des Wechselrichters (SunSpec I_AC_Energy_WH); beim Hybrid-Wechselrichter einschließlich Batterieentladung. Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert."}
+
+  - rtId: 6b11680a000000000000d318
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Wärmepumpe letzter Wert'
+      - id: System/Description
+        value: 'Newest row of the heat pump archive b006 (AB#11749).'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/HeatPump
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b006'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - OutdoorTemp
+          - SupplyTemp
+          - ReturnTemp
+          - DomesticHotWaterTemp
+          - OperatingMode
+          - PowerConsumption
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: timestamp
+              - id: System/SortOrder
+                value: 2
+      - id: System/StreamDataQuery.Limit
+        value: 1
+
+  - rtId: 6b11680a000000000000d319
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Zählerstand Netz'
+      - id: System/Description
+        value: 'Newest row of the grid counter archive b008 (AB#11749).'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b008'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - ImportedEnergy
+          - ExportedEnergy
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: timestamp
+              - id: System/SortOrder
+                value: 2
+      - id: System/StreamDataQuery.Limit
+        value: 1
+
+  - rtId: 6b11680a000000000000d320
+    ckTypeId: System/SimpleSdQuery
+    attributes:
+      - id: System/Name
+        value: 'Zählerstand Wechselrichter'
+      - id: System/Description
+        value: 'Newest row of the inverter counter archive b007 (AB#11749).'
+      - id: System/Query.CkTypeId
+        value: SiteEnergy/Inverter
+      - id: System/Query.NavigationFilterMode
+        value: 0
+      - id: System/StreamDataQuery.ArchiveRtId
+        value: '6b11680a000000000000b007'
+      - id: System/StreamDataQuery.Columns
+        value:
+          - EnergyProduced
+      - id: System/Query.Sorting
+        value:
+          - ckRecordId: System/SortOrderItem
+            attributes:
+              - id: System/AttributePath
+                value: timestamp
+              - id: System/SortOrder
+                value: 2
+      - id: System/StreamDataQuery.Limit
+        value: 1

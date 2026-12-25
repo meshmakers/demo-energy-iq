@@ -9,7 +9,7 @@ $schema: https://schemas.meshmakers.cloud/runtime-model.schema.json
 # the RawArchives first, then the RollupArchives.
 dependencies:
   - System.StreamData-[1.2,2.0)
-  - SiteEnergy-[1.0,2.0)
+  - SiteEnergy-[1.1,2.0)
 entities:
 
   # Inverter: AC and DC power (kW), raw SunSpec operating state
@@ -867,3 +867,119 @@ entities:
                 value: DischargePower
               - id: System.StreamData/CkRollupAggregation.Function
                 value: 5
+
+  # ------------------------------------------------------------
+  # AB#11749: heat pump and device energy counters. New raw archives, so the archives b001-b005 of
+  # AB#11680 keep their columns. b007/b008 share the target type with b001/b002: every archive
+  # stores only its own columns of a row (a key that is no column of the archive is not written),
+  # so the same CreateUpdateInfo row feeds b001 and b007 (Inverter) or b002 and b008 (GridConnection).
+  # Activate after SiteEnergy-1.1.0 is in the tenant (b006 needs HeatPump.OutdoorTemp).
+  # ------------------------------------------------------------
+
+  # Heat pump (IDM Navigator 2.0, read-only): temperatures in °C, operating mode (HeatPumpOperatingMode key), electrical power in kW
+  - rtId: 6b11680a000000000000b006
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyHeatPumpArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/HeatPump
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: OutdoorTemp
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: SupplyTemp
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ReturnTemp
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: DomesticHotWaterTemp
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: OperatingMode
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: false
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: PowerConsumption
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+
+  # Inverter lifetime AC energy counter (SunSpec I_AC_Energy_WH) in kWh; on the hybrid inverter it includes battery discharge
+  - rtId: 6b11680a000000000000b007
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyInverterEnergyArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/Inverter
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: EnergyProduced
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+
+  # Grid meter energy counters (SunSpec M_Imported / M_Exported, total) in kWh
+  - rtId: 6b11680a000000000000b008
+    ckTypeId: System.StreamData/RawArchive
+    rtWellKnownName: SiteEnergyGridEnergyArchive
+    attributes:
+      - id: System.StreamData/Archive.TargetCkTypeId
+        value: SiteEnergy/GridConnection
+      - id: System.StreamData/Archive.Status
+        value: 0
+      - id: System.StreamData/Archive.Columns
+        value:
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ImportedEnergy
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
+          - ckRecordId: System.StreamData/CkArchiveColumn
+            attributes:
+              - id: System.StreamData/CkArchiveColumn.Path
+                value: ExportedEnergy
+              - id: System.StreamData/CkArchiveColumn.Required
+                value: false
+              - id: System.StreamData/CkArchiveColumn.Indexed
+                value: true
