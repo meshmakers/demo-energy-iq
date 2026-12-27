@@ -266,7 +266,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 39
+        value: 46
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
@@ -296,7 +296,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 7
       - id: System.UI/DashboardWidget.Row
-        value: 39
+        value: 46
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
@@ -326,7 +326,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 45
+        value: 52
       - id: System.UI/DashboardWidget.ColSpan
         value: 12
       - id: System.UI/DashboardWidget.RowSpan
@@ -412,7 +412,7 @@ entities:
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
-        value: 3
+        value: 5
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId
@@ -437,11 +437,11 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 7
       - id: System.UI/DashboardWidget.Row
-        value: 13
+        value: 15
       - id: System.UI/DashboardWidget.ColSpan
         value: 3
       - id: System.UI/DashboardWidget.RowSpan
-        value: 3
+        value: 5
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId
@@ -466,11 +466,11 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 10
       - id: System.UI/DashboardWidget.Row
-        value: 13
+        value: 15
       - id: System.UI/DashboardWidget.ColSpan
         value: 3
       - id: System.UI/DashboardWidget.RowSpan
-        value: 3
+        value: 5
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId
@@ -495,7 +495,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 16
+        value: 20
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -524,7 +524,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 5
       - id: System.UI/DashboardWidget.Row
-        value: 16
+        value: 20
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -553,7 +553,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 9
       - id: System.UI/DashboardWidget.Row
-        value: 16
+        value: 20
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -582,7 +582,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 19
+        value: 23
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -611,7 +611,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 5
       - id: System.UI/DashboardWidget.Row
-        value: 19
+        value: 23
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -640,7 +640,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 9
       - id: System.UI/DashboardWidget.Row
-        value: 19
+        value: 23
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -669,7 +669,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 22
+        value: 26
       - id: System.UI/DashboardWidget.ColSpan
         value: 4
       - id: System.UI/DashboardWidget.RowSpan
@@ -698,7 +698,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 5
       - id: System.UI/DashboardWidget.Row
-        value: 22
+        value: 26
       - id: System.UI/DashboardWidget.ColSpan
         value: 8
       - id: System.UI/DashboardWidget.RowSpan
@@ -727,7 +727,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 28
+        value: 32
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
@@ -756,7 +756,7 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 7
       - id: System.UI/DashboardWidget.Row
-        value: 28
+        value: 32
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
@@ -785,11 +785,11 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 34
+        value: 38
       - id: System.UI/DashboardWidget.ColSpan
         value: 12
       - id: System.UI/DashboardWidget.RowSpan
-        value: 5
+        value: 8
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId
@@ -1168,11 +1168,11 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 51
+        value: 58
       - id: System.UI/DashboardWidget.ColSpan
         value: 12
       - id: System.UI/DashboardWidget.RowSpan
-        value: 3
+        value: 5
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId
@@ -1181,7 +1181,7 @@ entities:
         value: '6b11680a000000000000d318'
       - id: System.UI/DashboardWidget.Config
         value: |-
-          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "OutdoorTemp", "title": "Außen (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "SupplyTemp", "title": "Vorlauf (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "ReturnTemp", "title": "Rücklauf (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "DomesticHotWaterTemp", "title": "Warmwasser (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "OperatingMode", "title": "Betriebsart", "valueLabels": {"0": {"label": "Aus"}, "1": {"label": "Standby"}, "2": {"label": "Heizen"}, "3": {"label": "Kühlen"}, "4": {"label": "Passiv kühlen"}, "5": {"label": "Warmwasser"}, "6": {"label": "Abtauen"}, "7": {"label": "Störung"}}}, {"field": "PowerConsumption", "title": "Leistung el. (kW)", "dataType": "numeric", "format": "1.2-2"}], "pageSize": 1, "sortable": false, "queryName": "Wärmepumpe letzter Wert", "queryRtId": "6b11680a000000000000d318", "queryFamily": "streamData", "entitySelectorId": "waermepumpe", "ignoreTimeFilter": true, "description": "IDM-Wärmepumpe, nur lesend (AB#11749). Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert. Außer der Außentemperatur sind die Registerbedeutungen Annahmen (Profil idm-navigator-2)."}
+          {"columns": [{"field": "timestamp", "title": "Zeit"}, {"field": "OutdoorTemp", "title": "Außen (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "SupplyTemp", "title": "Vorlauf (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "ReturnTemp", "title": "Rücklauf (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "DomesticHotWaterTemp", "title": "Warmwasser (°C)", "dataType": "numeric", "format": "1.1-1"}, {"field": "OperatingMode", "title": "Betriebsart", "valueLabels": {"Off": {"label": "Aus"}, "Standby": {"label": "Standby"}, "Heating": {"label": "Heizen"}, "ActiveCooling": {"label": "Kühlen"}, "PassiveCooling": {"label": "Passiv kühlen"}, "DomesticHotWater": {"label": "Warmwasser"}, "Defrost": {"label": "Abtauen"}, "Fault": {"label": "Störung"}, "0": {"label": "Aus"}, "1": {"label": "Standby"}, "2": {"label": "Heizen"}, "3": {"label": "Kühlen"}, "4": {"label": "Passiv kühlen"}, "5": {"label": "Warmwasser"}, "6": {"label": "Abtauen"}, "7": {"label": "Störung"}}}, {"field": "PowerConsumption", "title": "Leistung el. (kW)", "dataType": "numeric", "format": "1.2-2"}], "pageSize": 1, "sortable": false, "queryName": "Wärmepumpe letzter Wert", "queryRtId": "6b11680a000000000000d318", "queryFamily": "streamData", "entitySelectorId": "waermepumpe", "ignoreTimeFilter": true, "description": "IDM-Wärmepumpe, nur lesend (AB#11749). Zeit des neuesten gespeicherten Werts (Archiv, ohne Zeitfilter). Werte älter als 5 Minuten werden nicht als veraltet markiert. Außer der Außentemperatur sind die Registerbedeutungen Annahmen (Profil idm-navigator-2)."}
 
   - rtId: 6b11680a000000000000d416
     ckTypeId: System.UI/DashboardWidget
@@ -1197,11 +1197,11 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 1
       - id: System.UI/DashboardWidget.Row
-        value: 54
+        value: 63
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
-        value: 3
+        value: 5
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId
@@ -1226,11 +1226,11 @@ entities:
       - id: System.UI/DashboardWidget.Col
         value: 7
       - id: System.UI/DashboardWidget.Row
-        value: 54
+        value: 63
       - id: System.UI/DashboardWidget.ColSpan
         value: 6
       - id: System.UI/DashboardWidget.RowSpan
-        value: 3
+        value: 5
       - id: System.UI/DashboardWidget.DataSourceType
         value: systemQuery
       - id: System.UI/DashboardWidget.DataSourceCkTypeId

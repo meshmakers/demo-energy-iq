@@ -203,7 +203,7 @@ of the edge plug").
 | Mesh c05 | plausibility filter, counters Wh -> kWh, archives `…b007` (inverter counter) and `…b008` (grid counters) next to `…b001`-`…b005` |
 | Mesh c08 (new) | plausibility filter, IDM mode bit field -> `HeatPumpOperatingMode`, `HeatPump` (`…a06`) -> archive `…b006` |
 | Archives | new raw archives `…b006` (HeatPump), `…b007` (Inverter `EnergyProduced`), `…b008` (GridConnection `ImportedEnergy`, `ExportedEnergy`); `…b001`-`…b005` keep their columns: an archive stores only its own columns of a row |
-| Board | heat pump tile `…d415` (newest row of `…b006`: outdoor, flow, return, hot water, operating mode as text, electrical power), counter tables `…d416` (grid) and `…d417` (inverter), queries `…d318`-`…d320`, selector `waermepumpe` in `…d001` |
+| Board | heat pump tile `…d415` (newest row of `…b006`: outdoor, flow, return, hot water, operating mode with German labels, electrical power), counter tables `…d416` (grid) and `…d417` (inverter), queries `…d318`-`…d320`, selector `waermepumpe` in `…d001` |
 | Simulation | `…c06` sends counters too; `…c0a` a sentinel reading; `…c09` an IDM reading (invented values, local only) |
 
 **Sentinel filter.** No device sentinel reaches an archive. The plug nulls the SunSpec "not implemented" values of the
@@ -344,6 +344,16 @@ version and `DeployWorkload` again; with 3.5.124 disable c07 first.
   running on the edge adapter after `DeployDataFlow` and a reconnect. After disabling an edge pipeline (for example
   c07 in a rollback) check with `GetLatestPipelineExecution` that it no longer runs; if it still runs, the rollback is
   not complete: stop and report it (AB#11775).
+- **Column "Zeit" stays empty in the last-value tables** (`…d412`-`…d417`; platform Bug AB#11807, Studio). The
+  MeshBoard table widget does not take the timestamp of a stream-data row, so the time of the newest value is not
+  shown. Not worked around in the board; it shows once AB#11807 is fixed.
+- **Electrical power of the heat pump (`PowerConsumption`) may not be a measurement.** On prod-1 it read a constant
+  2.50 kW in reads about 10 minutes apart while the pump was heating (Ariadne, 2026-12-27). It comes from IDM input
+  register 4122 (`electricalPower` of profile `idm-navigator-2` 0.9.0), whose meaning ("current electrical power
+  draw") is an assumption from a community integration, not from an IDM document for Navigator 2.0. A value that does
+  not move suggests a nominal or estimated value of the controller (for example when no electricity meter is wired to
+  the Navigator); confirm on site against the Navigator display or a meter before the value is used. The plug and the
+  pipelines stay unchanged until then.
 
 ## Board "Energie Pilotstandort" (criteria 4 and 5)
 
@@ -364,6 +374,17 @@ formula KPIs and gauges over the board variables they publish). The board time f
 | Bezugsspitze je Tag / je Monat (`…d429`, `…d430`) | highest 15-minute average grid import per completed local day / calendar month | `…d312` on `…b107`, `…d313` on `…b108` (all months, no time filter) |
 | Höchste 15-min-Bezugsspitzen im Zeitraum (`…d431`) | the five highest 15-minute averages of the chosen range with start and end time | `…d314` on `…b106`, sorted by `ImportAvg15m` |
 | Netzleistung, PV-Leistung, Hausverbrauch (`…d402`-`…d404`) | line charts, resolution-aware over the 5-minute rollups | `…d301`-`…d303` |
+
+**Layout** (12 columns, row height 50 px, gap 8 px). A table needs about 250 px for toolbar, header, one row and pager:
+the one-row tables `…d412`-`…d417` (`pageSize` 1) have `RowSpan` 5 (282 px); with `RowSpan` 3 (166 px) no row is
+visible, with 4 (224 px) the row is cut (measured by Ariadne at 1440 and 1920 px, 2026-12-27). The five-row table
+`…d431` has `RowSpan` 8. Rows: `…d401` 1, `…d411`/`…d412` 10, `…d413`/`…d414` 15, KPI tiles 20 and 23, `…d427`/`…d428`
+26, `…d429`/`…d430` 32, `…d431` 38, `…d402`/`…d403` 46, `…d404` 52, `…d415` 58, `…d416`/`…d417` 63.
+
+**Operating mode labels.** The table cell of `…d415` receives the enum value name of `HeatPumpOperatingMode`
+(`Heating`), not its key, and `valueLabels` look up the cell text. The column therefore maps the names (`Off`,
+`Standby`, `Heating`, `ActiveCooling`, `PassiveCooling`, `DomesticHotWater`, `Defrost`, `Fault`) to the German labels
+and keeps the keys `0`-`7` for a numeric value.
 
 **House load.** The energy widgets use the criterion-4 formula PV + grid import + battery discharge − grid export −
 battery charge. The line chart "Hausverbrauch" shows `Site.HouseLoad` of the mesh pipeline, inverter AC power + grid

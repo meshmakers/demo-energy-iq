@@ -15,7 +15,10 @@
   AB#11771, pinned SDK packages in the image AB#11781; never r3.5.125); prod-1 runbook phase 2 (six steps with impact
   and rollback), its execution on prod-1 (2026-12-25 partly rolled back, 2026-12-27 forward), the plug upgrade path and
   the known limitations (edge buffer lost on pod restart AB#11795/AB#11801, `Enabled: false` may not stick on the edge
-  AB#11775) in `docs/site-pilot.md`. The repository files equal the definitions running on prod-1 (host placeholders).
+  AB#11775) in `docs/site-pilot.md`. The repository files equal the definitions running on prod-1 (host placeholders). Board readability fix
+  (2026-12-27): the one-row tables `…d412`-`…d417` get `RowSpan` 5 and the peak table `…d431` `RowSpan` 8, the widgets
+  below move down; the operating-mode column maps the enum value names to German labels; known limitations: empty
+  column "Zeit" (AB#11807) and a possibly nominal heat-pump power value (register 4122).
 
 - AB#11680: **SiteEnergy pilot (single site, read-only edge Modbus/SunSpec)**. New CK model `SiteEnergy-1.0.0`
   (`src/SiteEnergyCkModel`, a stripped-down model on EnergyIQ type and attribute names, deviations in its README), blueprint
