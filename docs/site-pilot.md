@@ -187,10 +187,13 @@ covered by the octo-plug-modbus tests (`ReadModbusRegisterV2SolarEdgePointTests`
 
 ## Heat pump and energy counters (AB#11749, phase 2)
 
-Status: on branch `gerald/AB#11749_pilot-heatpump-counters` (stacked on the AB#11680 branch), verified on the lane
-stack on 2026-12-25 (below), not imported on prod-1. The plug part is released: octo-plug-modbus r3.5.124 (image
-`octo-communication-plug-modbus:3.5.124.0`, chart `octo-modbus-plug` 3.5.124) ships the profile `idm-navigator-2`;
-the Adapter entity c02 in `rt-site-pilot-dataflow.yaml` pins 3.5.124.
+Status: on branch `gerald/AB#11749_pilot-heatpump-counters` (contains the AB#11680 branch; one PR for both
+Features), verified on the lane stack on 2026-12-25 (below) and running on prod-1 `site-pilot-01` since 2026-12-27
+(runbook below, "Execution on prod-1"). The repository files equal the deployed definitions of c04, c05, c07, c08
+and the board, with the host placeholders. The plug part is released: octo-plug-modbus r3.5.124 first shipped the
+profile `idm-navigator-2`; the pilot runs r3.5.126 (image `octo-communication-plug-modbus:3.5.126.0`, chart
+`octo-modbus-plug` 3.5.126), which the Adapter entity c02 in `rt-site-pilot-dataflow.yaml` pins (see "Upgrade path
+of the edge plug").
 
 | Part | What |
 |---|---|
@@ -268,10 +271,10 @@ heat pump: placeholder `IDM_HOST`, filled in on the rendered file like `MODBUS_H
    would also rewrite the adapter's other attributes.
    ```bash
    octo-cli -c GetAdapter -id 6b11680a0000000000000c02          # note ChartVersion (3.5.118) for the rollback
-   octo-cli -c UpdateWorkloadChartVersion -id 6b11680a0000000000000c02 -cv 3.5.124
+   octo-cli -c UpdateWorkloadChartVersion -id 6b11680a0000000000000c02 -cv 3.5.126   # not 3.5.124/3.5.125, see below
    octo-cli -c DeployWorkload -id 6b11680a0000000000000c02       # wait for Online
    ```
-   Impact: `ChartVersion` of c02 (3.5.118 -> 3.5.124); the helm release of the Modbus adapter on edge-0004 is upgraded
+   Impact: `ChartVersion` of c02 (3.5.118 or 3.5.124 -> 3.5.126); the helm release of the Modbus adapter on edge-0004 is upgraded
    and the adapter restarts (the SolarEdge read pauses for the restart). Rollback: `UpdateWorkloadChartVersion -cv
    3.5.118` and `DeployWorkload` again.
 5. **Pipelines** - a **reduced file** (header and dependencies of the rendered `rt-site-pilot-dataflow.yaml`, entities
@@ -302,6 +305,45 @@ heat pump: placeholder `IDM_HOST`, filled in on the rendered file like `MODBUS_H
 
 Then Ariadne checks criteria 3-5 on the tenant (entities, `…b006`-`…b008`, board) and the counters against the
 SolarEdge display. Never import `rt-site-pilot-simulation.yaml` (c06, c09, c0a) on prod-1.
+
+### Execution on prod-1
+
+- 2026-12-25: steps 2, 3 and 6 done; step 4 not needed (c02 already ran chart 3.5.124). Step 5 was rolled back for
+  c04, c07 and c08 (c04 back on the AB#11680 definition, c07/c08 `Enabled: false`): with chart 3.5.124 the two buffered
+  edge pipelines c04 and c07 shared one edge buffer, so only the last registered pipeline was flushed and its payloads
+  reached the wrong mesh pipeline (AB#11771). The heat pump read was paused.
+- 2026-12-27: step 4 with chart 3.5.126 (`UpdateWorkloadChartVersion -cv 3.5.126`, `DeployWorkload`), then step 5
+  forward with the reduced file (c04, c05, c07, c08; c07/c08 `Enabled: true`) and `DeployDataFlow` of c03. Since then
+  all eight raw archives get rows (10 s, `…b006` 30 s).
+- The all-null rows of 2026-12-25 (wrongly routed payloads) remain in the archives; they are not deleted.
+
+### Upgrade path of the edge plug
+
+Use **octo-modbus-plug 3.5.126** (release r3.5.126, image `octo-communication-plug-modbus:3.5.126.0`, multi-arch)
+for any adapter that runs more than one buffered edge pipeline (here c04 and c07):
+
+- 3.5.124 ships `idm-navigator-2`, but its edge adapter keeps one shared buffer for all pipelines (AB#11771): with
+  c04 and c07 on the same adapter data is lost or reaches the wrong pipeline. Use it only with a single buffered
+  edge pipeline.
+- **Never use 3.5.125**: its images restored floating 0.1.* SDK packages instead of the pinned release versions
+  (AB#11781), so they lack the AB#11771 fix although the chart says otherwise.
+- 3.5.126 contains the per-pipeline edge buffer (AB#11771) and builds its images with the pinned SDK versions
+  (AB#11781).
+
+Upgrade an existing adapter like runbook step 4 (`UpdateWorkloadChartVersion -cv 3.5.126`, `DeployWorkload`, wait
+for `Online`); the SolarEdge read pauses for the restart (about 45 s on 2026-12-27). Rollback: the previous chart
+version and `DeployWorkload` again; with 3.5.124 disable c07 first.
+
+### Known limitations
+
+- **The edge buffer is lost on a pod restart** (AB#11795; persistent buffer: Feature AB#11801). The store-and-forward
+  buffer of the plug and the edge Mesh Adapter lives in the pod, not on a persistent volume. A restart or redeploy of
+  the adapter (chart upgrade, edge reboot) drops the values buffered but not yet forwarded; the archives get a gap
+  for that time. Plan chart upgrades and redeploys accordingly.
+- **`Enabled: false` may not stick on the edge** (AB#11775). A pipeline set to `System/Enabled: false` can keep
+  running on the edge adapter after `DeployDataFlow` and a reconnect. After disabling an edge pipeline (for example
+  c07 in a rollback) check with `GetLatestPipelineExecution` that it no longer runs; if it still runs, the rollback is
+  not complete: stop and report it (AB#11775).
 
 ## Board "Energie Pilotstandort" (criteria 4 and 5)
 
@@ -518,5 +560,5 @@ context is shared state across sessions and can switch under you; stop if either
   marking, time of the maximum. Until then: one chosen range on the board, peak time only in the window table, no
   stale marking.
 - Board criterion 4/5 parts and the 6 new rollups are not yet verified against a running stack (no devstack build of
-  this repository, AB#11683) and not imported on prod-1 (step 5b, Gerald's go).
+  this repository, AB#11683); the board runs on prod-1 since 2026-12-25 (phase-2 step 6), its check there is open.
 - Heat pump: AB#11749 (section "Heat pump and energy counters"); every IDM point except the outdoor temperature is an assumption of the profile `idm-navigator-2`.

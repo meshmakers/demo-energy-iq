@@ -11,8 +11,11 @@
   anything is archived. Board: heat pump tile `…d415` and counter tables `…d416`/`…d417`. Local simulations `…c09`
   (IDM) and `…c0a` (sentinel reading). Docs: `docs/site-pilot.md`, section "Heat pump and energy counters".
   Verified on the lane stack (entities, archives `…b001`-`…b008`, sentinel reading, operating-mode mapping); Adapter
-  `…c02` pins `octo-modbus-plug` 3.5.124 (release r3.5.124, first with `idm-navigator-2`); prod-1 runbook phase 2
-  (six steps with impact and rollback) in `docs/site-pilot.md`.
+  `…c02` pins `octo-modbus-plug` 3.5.126 (release r3.5.126: `idm-navigator-2` since r3.5.124, per-pipeline edge buffer
+  AB#11771, pinned SDK packages in the image AB#11781; never r3.5.125); prod-1 runbook phase 2 (six steps with impact
+  and rollback), its execution on prod-1 (2026-12-25 partly rolled back, 2026-12-27 forward), the plug upgrade path and
+  the known limitations (edge buffer lost on pod restart AB#11795/AB#11801, `Enabled: false` may not stick on the edge
+  AB#11775) in `docs/site-pilot.md`. The repository files equal the definitions running on prod-1 (host placeholders).
 
 - AB#11680: **SiteEnergy pilot (single site, read-only edge Modbus/SunSpec)**. New CK model `SiteEnergy-1.0.0`
   (`src/SiteEnergyCkModel`, a stripped-down model on EnergyIQ type and attribute names, deviations in its README), blueprint

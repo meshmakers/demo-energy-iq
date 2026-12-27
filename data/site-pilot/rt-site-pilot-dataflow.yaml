@@ -92,10 +92,12 @@ entities:
         value: octo-modbus-plug
       # ReadModbusRegister@2 and the SolarEdge profiles ship since octo-modbus-plug 3.5.118 (release r3.5.118);
       # the IDM pipeline c07 needs the profile idm-navigator-2, first shipped in 3.5.124 (release r3.5.124,
-      # AB#11749). A tenant that already holds c02 gets the version with UpdateWorkloadChartVersion, not by a
-      # Replace of this file (docs/site-pilot.md, phase-2 runbook step 4).
+      # AB#11749). Two buffered edge pipelines on one adapter (c04 + c07) need 3.5.126 (release r3.5.126:
+      # per-pipeline edge buffer AB#11771, pinned SDK packages in the image AB#11781); never use 3.5.125.
+      # A tenant that already holds c02 gets the version with UpdateWorkloadChartVersion, not by a Replace of
+      # this file (docs/site-pilot.md, phase-2 runbook step 4).
       - id: System.Communication/ChartVersion
-        value: "3.5.124"
+        value: "3.5.126"
       - id: System.Communication/DeploymentState
         value: 0   # Undeployed
     associations:
