@@ -21,7 +21,7 @@ param (
 
 $dataPath = Join-Path $PSScriptRoot "../data"
 # The Loxone edge adapter / CK model remains in the sibling octo-adapter-loxone repo.
-$loxoneCkModel = Join-Path $PSScriptRoot "../../octo-adapter-loxone/src/AdapterEdgeLoxone.CkModel/bin/$configuration/net10.0/octo-ck-libraries/AdapterEdgeLoxone.CkModel/out/ck-loxone-4.yaml"
+$loxoneCkModel = Join-Path $PSScriptRoot "../../octo-adapter-loxone/src/AdapterEdgeLoxone.CkModel/bin/$configuration/net11.0/octo-ck-libraries/AdapterEdgeLoxone.CkModel/out/ck-loxone-4.yaml"
 
 octo-cli -c EnableCommunication
 octo-cli -c EnableStreamData

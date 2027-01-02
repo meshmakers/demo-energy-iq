@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AB#9580: **Migrated to .NET 11.** `Directory.Build.props` targets `net11.0`, new `global.json` (SDK 11.0.100, `rollForward: latestFeature`), pipeline pin `tpl-v1.7.0` -> `tpl-v1.25.0`, `artifactsFrameworkVersion` `net11.0`, `om_*.ps1` output paths `net11.0`. The `Meshmakers.Octo.*` `0.1.*` packages ship only for `net11.0` (restore with `net10.0` failed with NU1202). No CK or blueprint content changes.
+
 - AB#11172: **Loxone pipelines read with an explicit `take`** (runtime read guard, AB#10749). `GetRtEntitiesByType@1` in
   "Store Control States" (`…6008`, `Loxone/Control` by `LoxoneUuid`) and "Configure State Sync" (`…6009`,
   `LoxoneConfiguration` by well-known name) get `take: 100`. Both reads are filtered to one key and return one entity

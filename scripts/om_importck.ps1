@@ -13,7 +13,7 @@ param (
     [string]$configuration = "DebugL"
 )
 
-$ckModel = Join-Path $PSScriptRoot "../src/EnergyIqCkModel/bin/$configuration/net10.0/octo-ck-libraries/EnergyIqCkModel/out/ck-energyiq-2.yaml"
+$ckModel = Join-Path $PSScriptRoot "../src/EnergyIqCkModel/bin/$configuration/net11.0/octo-ck-libraries/EnergyIqCkModel/out/ck-energyiq-2.yaml"
 
 octo-cli -c ImportFromCatalog -cn LocalFileSystemCatalog -m Basic-2.0.2 -w
 octo-cli -c ImportFromCatalog -cn LocalFileSystemCatalog -m Basic.Energy-1.1.4 -w
