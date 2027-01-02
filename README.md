@@ -11,7 +11,7 @@
 
 2. **OctoMesh CLI** (`octo-cli`) - Installed with the platform
 
-3. **.NET SDK 10.0** - For building the Construction Kit
+3. **.NET SDK 11.0** (see `global.json`) - For building the Construction Kit
 
 4. **PowerShell** - For running the setup scripts
 

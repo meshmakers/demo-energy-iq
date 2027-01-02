@@ -12,6 +12,8 @@ EnergyIQ is an OctoMesh Construction Kit (CK) model for intelligent building ene
 
 ## Build Commands
 
+The projects target `net11.0` (`Directory.Build.props`, SDK 11.0.100+ from `global.json`); the `Meshmakers.Octo.*` `0.1.*` packages ship only for `net11.0`, so a `net10.0` restore fails with NU1202.
+
 ```bash
 # Build the project (compiles CK YAML definitions)
 dotnet build
